@@ -12,9 +12,11 @@
     "app": {
         "windows": [
             {
-                "title": "vcmp_launcher",
-                "width": 800,
-                "height": 600
+                "title": "Vice City Multiplayer",
+                "width": 1100,
+                "height": 720,
+                "minWidth": 900,
+                "minHeight": 600
             }
         ],
         "security": {

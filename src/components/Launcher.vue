@@ -765,3 +765,28 @@ table.servers {
 }
 </style>
 
+
+<style scoped>
+.titlebar {
+    flex-wrap: nowrap;
+    overflow: hidden;
+}
+.brand {
+    white-space: nowrap;
+    flex: 0 0 auto;
+}
+.tabs {
+    flex: 0 0 auto;
+}
+.tab {
+    white-space: nowrap;
+}
+.client {
+    white-space: nowrap;
+}
+.tool {
+    white-space: nowrap;
+    flex: 0 0 auto;
+}
+</style>
+
