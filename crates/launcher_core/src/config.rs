@@ -4,7 +4,7 @@ use std::sync::{OnceLock, RwLock};
 use serde::{Deserialize, Serialize};
 use tracing::{Level, event};
 
-use crate::constant::{CONFIG_PATH, MIRROR_MASTER_URLS, MIRROR_UPDATE_URLS};
+use crate::constant::{CONFIG_PATH, MIRROR_MASTER_URLS, MIRROR_UPDATE_URLS, UPDATE_URLS};
 use crate::utils::is_empty;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -29,7 +29,8 @@ impl Default for InternetConfig {
     fn default() -> Self {
         Self {
             master_url: Some(MIRROR_MASTER_URLS[0].clone().to_string()),
-            update_url: Some(MIRROR_UPDATE_URLS[0].clone().to_string()),
+            // 默认走实测可用的静态镜像；txit.top 已 404，只保留为可选加速源（DL-02/Q5）。
+            update_url: Some(UPDATE_URLS[1].clone().to_string()),
             password: None,
         }
     }

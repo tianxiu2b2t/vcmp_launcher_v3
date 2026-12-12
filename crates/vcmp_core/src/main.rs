@@ -66,6 +66,8 @@ fn main() {
         }
         Err(e) => {
             eprintln!("Failed to launch game: {:?}", e);
+            // 让启动器能靠退出码判断失败，而不是把 stderr 丢掉后当成功（INJ-03）。
+            std::process::exit(1);
         }
     }
 }

@@ -1,4 +1,4 @@
-use std::{io::{BufRead, BufReader}, path};
+use std::{io::{BufRead, BufReader, Read}, path};
 
 use tracing::event;
 
@@ -66,32 +66,46 @@ pub fn launch(server: Server, version: impl Into<String>, password: Option<Strin
     let merged_args = args.into_iter().chain(password_args).collect::<Vec<String>>();
     event!(tracing::Level::INFO, "Launching vcmp-core with args: {:?}", merged_args);
 
-    let process = std::process::Command::new(VCMP_CORE_PATH.to_path_buf())
+    let mut child = std::process::Command::new(VCMP_CORE_PATH.to_path_buf())
         .args(merged_args)
         .stdout(std::process::Stdio::piped())
-        .spawn();
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| anyhow::anyhow!("Failed to launch vcmp-core: {e}"))?;
 
-    // match stdout pid:
-    match process {
-        Ok(child) => {
-            let id = child.stdout.and_then(|stdout| {
-                println!("Reading stdout for pid...");
-                let mut reader = BufReader::new(stdout);
-                let mut buffer = String::new();
-                while reader.read_line(&mut buffer).unwrap_or(0) > 0 {
-                    println!("stdout: {}", buffer.trim());
-                    if buffer.contains("pid: ") {
-                        let pid_str = buffer.trim().strip_prefix("pid: ")?;
-                        return pid_str.parse::<u32>().ok();
-                    }
-                    buffer.clear();
-                }
-                None
-            });
-            Ok(id.unwrap_or(0))
-        },
-        Err(e) => Err(anyhow::anyhow!("Failed to launch vcmp-core: {}", e)),
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| anyhow::anyhow!("vcmp-core stdout was not captured"))?;
+    let stderr = child
+        .stderr
+        .take()
+        .ok_or_else(|| anyhow::anyhow!("vcmp-core stderr was not captured"))?;
+
+    // vcmp-core 成功时先打印 `pid: <n>` 再退出；失败时只写 stderr 并以非 0 退出。
+    // 旧实现把「没读到 pid」当成 Ok(0)，前端因此永远显示启动成功（INJ-03）。
+    let mut reader = BufReader::new(stdout);
+    let mut line = String::new();
+    while reader.read_line(&mut line).unwrap_or(0) > 0 {
+        if let Some(pid) = line.trim().strip_prefix("pid: ") {
+            if let Ok(pid) = pid.parse::<u32>() {
+                return Ok(pid);
+            }
+        }
+        line.clear();
     }
+
+    let status = child.wait()?;
+    let mut error_text = String::new();
+    let _ = BufReader::new(stderr).read_to_string(&mut error_text);
+    Err(anyhow::anyhow!(
+        "vcmp-core failed ({status}): {}",
+        if error_text.trim().is_empty() {
+            "no stderr output".to_string()
+        } else {
+            error_text.trim().to_string()
+        }
+    ))
 
         
         
