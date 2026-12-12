@@ -15,6 +15,8 @@ export const systemDarkMode = computed(() => {
 });
 
 export const progressbar = ref(0);
+/** 头顶进度条旁边的说明文字（下载/解包） */
+export const downloadLabel = ref('');
 
 export const config = toRef(await getConfig());
 watch(

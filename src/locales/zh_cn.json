@@ -83,7 +83,8 @@
         "checking": "正在检查客户端…",
         "needClient": "该服务器需要客户端 {version}。",
         "download": "下载 {version}",
-        "unsupported": "服务器版本 {version} 不在支持列表。"
+        "unsupported": "服务器版本 {version} 不在支持列表。",
+        "ok": "确定"
     },
     "internet": {
         "refresh": "刷新",
@@ -104,7 +105,11 @@
         "masterUrl": "服务器列表网址",
         "updateUrl": "客户端下载网址",
         "updatePassword": "更新密码",
-        "proxy": "HTTP 代理（可选）"
+        "proxy": "HTTP 代理（可选）",
+        "back": "返回",
+        "profiles": "玩家配置",
+        "addProfile": "新配置名称",
+        "add": "添加"
     },
     "about": {
         "built_by": "由 Rust + Tauri + Vue3 驱动",

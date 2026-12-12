@@ -1,0 +1,266 @@
+<template>
+    <div class="settings-page">
+        <header class="page-head">
+            <h2>{{ $t('settings.title') }}</h2>
+            <button class="ghost" @click="emit('close')">
+                {{ $t('settings.back') }}
+            </button>
+        </header>
+
+        <div class="cards">
+            <section class="card">
+                <h3>{{ $t('settings.game') }}</h3>
+
+                <label class="row">
+                    <span>{{ $t('settings.username') }}</span>
+                    <input v-model="config.game.username" type="text" />
+                </label>
+
+                <div class="profiles">
+                    <span class="profiles-label">{{ $t('settings.profiles') }}</span>
+                    <button
+                        v-for="profile in profiles"
+                        :key="profile"
+                        class="chip"
+                        :class="{ active: config.game.username === profile }"
+                        @click="config.game.username = profile"
+                    >
+                        {{ profile }}
+                        <span class="chip-x" @click.stop="removeProfile(profile)">&#10005;</span>
+                    </button>
+                    <input
+                        v-model="newProfile"
+                        class="profile-input"
+                        type="text"
+                        :placeholder="$t('settings.addProfile')"
+                        @keyup.enter="addProfile"
+                    />
+                    <button class="small" @click="addProfile">
+                        {{ $t('settings.add') }}
+                    </button>
+                </div>
+
+                <label class="row">
+                    <span>{{ $t('settings.gameExe') }}</span>
+                    <span class="with-button">
+                        <input v-model="config.game.game_exe" type="text" />
+                        <button class="small" @click="browse">
+                            {{ $t('settings.browse') }}
+                        </button>
+                    </span>
+                </label>
+            </section>
+
+            <section class="card">
+                <h3>{{ $t('settings.network') }}</h3>
+
+                <label class="row">
+                    <span>{{ $t('settings.masterUrl') }}</span>
+                    <input v-model="config.internet.master_url" type="text" />
+                </label>
+
+                <label class="row">
+                    <span>{{ $t('settings.updateUrl') }}</span>
+                    <input v-model="config.internet.update_url" type="text" />
+                </label>
+
+                <label class="row">
+                    <span>{{ $t('settings.updatePassword') }}</span>
+                    <input v-model="config.internet.password" type="password" />
+                </label>
+
+                <label class="row">
+                    <span>{{ $t('settings.proxy') }}</span>
+                    <input
+                        v-model="config.internet.proxy"
+                        type="text"
+                        placeholder="http://127.0.0.1:7890"
+                    />
+                </label>
+            </section>
+        </div>
+
+        <VersionList />
+    </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue';
+import VersionList from './VersionList.vue';
+import { config } from '../constants';
+import { pickGameExe } from '../bridge';
+
+const emit = defineEmits<{ (event: 'close'): void }>();
+const newProfile = ref('');
+
+const profiles = computed(() => config.value.game.profiles ?? []);
+
+onMounted(() => {
+    if (!config.value.game.profiles) {
+        config.value.game.profiles = config.value.game.username
+            ? [config.value.game.username]
+            : [];
+    }
+});
+
+function addProfile() {
+    const name = newProfile.value.trim();
+    if (!name) return;
+    if (!config.value.game.profiles) config.value.game.profiles = [];
+    if (!config.value.game.profiles.includes(name)) {
+        config.value.game.profiles.push(name);
+    }
+    config.value.game.username = name;
+    newProfile.value = '';
+}
+
+function removeProfile(name: string) {
+    if (!config.value.game.profiles) return;
+    config.value.game.profiles = config.value.game.profiles.filter(
+        (profile) => profile !== name,
+    );
+    if (config.value.game.username === name) {
+        config.value.game.username = config.value.game.profiles[0] ?? '';
+    }
+}
+
+async function browse() {
+    const selected = await pickGameExe();
+    if (selected) {
+        config.value.game.game_exe = selected;
+    }
+}
+</script>
+
+<style scoped>
+.settings-page {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding: 0 16px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.page-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 2px 2px 0;
+}
+.page-head h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+}
+.cards {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.card {
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--main-color) 4%, var(--bg-color));
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.06);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.card h3 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 0.8;
+}
+.row {
+    display: grid;
+    grid-template-columns: 150px 1fr;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+}
+.row > span {
+    opacity: 0.7;
+}
+.row input {
+    width: 100%;
+    padding: 7px 9px;
+    border-radius: 8px;
+    border: 1px solid var(--alpha-main-color);
+    background: transparent;
+    color: var(--color);
+    outline: none;
+}
+.row input:focus {
+    border-color: var(--main-color);
+}
+.with-button {
+    display: flex;
+    gap: 6px;
+}
+.profiles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding-left: 160px;
+}
+.profiles-label {
+    font-size: 12px;
+    opacity: 0.6;
+    margin-right: 2px;
+}
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--alpha-main-color);
+    background: transparent;
+    color: var(--color);
+    font-size: 12px;
+    cursor: pointer;
+}
+.chip.active {
+    background: var(--main-color);
+    border-color: var(--main-color);
+    color: #0b2b2a;
+    font-weight: 600;
+}
+.chip-x {
+    opacity: 0.6;
+    font-size: 10px;
+}
+.chip-x:hover {
+    opacity: 1;
+}
+.profile-input {
+    width: 130px;
+    padding: 5px 9px;
+    border-radius: 8px;
+    border: 1px dashed var(--alpha-main-color);
+    background: transparent;
+    color: var(--color);
+    outline: none;
+}
+.ghost {
+    padding: 6px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--alpha-main-color);
+    background: transparent;
+    color: var(--color);
+    cursor: pointer;
+}
+.small {
+    padding: 5px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--alpha-main-color);
+    background: transparent;
+    color: var(--color);
+    font-size: 12px;
+    cursor: pointer;
+}
+</style>

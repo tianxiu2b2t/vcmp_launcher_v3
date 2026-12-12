@@ -18,6 +18,9 @@
             <button class="tool" @click="refresh">{{ $t('browser.refresh') }}</button>
             <button class="tool" @click="addOpen = true">{{ $t('browser.add') }}</button>
             <button class="tool" @click="settingsOpen = true">{{ $t('browser.settings') }}</button>
+            <span v-if="downloadLabel" class="download-pill">
+                {{ downloadLabel }} · {{ Math.round(progressbar) }}%
+            </span>
             <div class="window-controls">
                 <button class="win-btn" :title="$t('window.minimize')" @click="minimize">
                     &#8212;
@@ -37,7 +40,7 @@
             <span v-if="currentTotal"> / {{ currentTotal }}</span>
         </div>
 
-        <div class="body">
+        <div v-if="!settingsOpen" class="body">
             <div class="table-wrap">
                 <table class="servers">
                     <thead>
@@ -106,7 +109,7 @@
             </aside>
         </div>
 
-        <footer class="info-bar">
+        <footer v-if="!settingsOpen" class="info-bar">
             <div class="info">
                 <strong>{{ selected ? selected.servername || '—' : $t('browser.noServer') }}</strong>
                 <span v-if="selected" class="mono">
@@ -136,7 +139,7 @@
             :server="joinTarget"
             @close="joinTarget = null"
         />
-        <SettingsModal v-if="settingsOpen" @close="settingsOpen = false" />
+        <SettingsPage v-if="settingsOpen" @close="settingsOpen = false" />
         <AddServerModal
             v-if="addOpen"
             @close="addOpen = false"
@@ -161,6 +164,8 @@ import {
     internetServersLoading,
     internetServersTotal,
     refreshInternetServers,
+    progressbar,
+    downloadLabel,
 } from '../constants';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isMock } from '../env';
@@ -168,7 +173,7 @@ import type { ServerInfo } from '../types';
 import { toMillis } from '../utils';
 import AddServerModal from './AddServerModal.vue';
 import JoinDialog from './JoinDialog.vue';
-import SettingsModal from './SettingsModal.vue';
+import SettingsPage from './SettingsPage.vue';
 
 type Tab = 'favourites' | 'internet' | 'official' | 'history';
 type SortKey = 'arrival' | 'name' | 'ping' | 'players' | 'version' | 'mode';
@@ -903,6 +908,18 @@ table.servers {
 }
 .spacer {
     min-height: 30px;
+}
+</style>
+
+
+<style scoped>
+.download-pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--main-color) 16%, transparent);
+    color: var(--color);
+    font-size: 11px;
+    white-space: nowrap;
 }
 </style>
 

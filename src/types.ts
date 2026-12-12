@@ -1,6 +1,7 @@
 export interface GameConfig {
     username?: string;
     game_exe?: string;
+    profiles?: string[];
 }
 
 export interface InternetConfig {

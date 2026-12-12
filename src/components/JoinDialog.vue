@@ -44,11 +44,15 @@
                     {{ $t('join.cancel') }}
                 </button>
                 <button
+                    v-if="!launched"
                     class="primary"
                     :disabled="launching || !supported || !installed"
                     @click="launchGame"
                 >
                     {{ $t('join.launch') }}
+                </button>
+                <button v-else class="primary" @click="emit('close')">
+                    {{ $t('join.ok') }}
                 </button>
             </footer>
         </div>
@@ -65,7 +69,13 @@ import {
     getRandomObjectId,
     launch,
 } from '../bridge';
-import { refreshVersions, versions, versionsLoading } from '../constants';
+import {
+    downloadLabel,
+    progressbar,
+    refreshVersions,
+    versions,
+    versionsLoading,
+} from '../constants';
 import type { ServerInfo } from '../types';
 
 const props = defineProps<{ server: ServerInfo }>();
@@ -74,6 +84,7 @@ const { t } = useI18n();
 
 const password = ref('');
 const launching = ref(false);
+const launched = ref(false);
 const downloading = ref(false);
 const percent = ref(0);
 const statusText = ref('');
@@ -114,11 +125,15 @@ async function downloadClient() {
     statusText.value = t('versions.downloading');
 
     const echoId = await getRandomObjectId();
+    downloadLabel.value = t('versions.downloading') + ' ' + targetVersion.value;
+    progressbar.value = 0;
     const unlisten = await listen<{ status: string; progress: number }>(
         echoId,
         (event) => {
             statusText.value = statusLabel(event.payload.status);
             percent.value = event.payload.progress ?? 0;
+            progressbar.value = percent.value;
+            downloadLabel.value = statusText.value;
         },
     );
     try {
@@ -130,6 +145,8 @@ async function downloadClient() {
         unlisten();
         downloading.value = false;
         percent.value = 0;
+        progressbar.value = 0;
+        downloadLabel.value = '';
     }
 }
 
@@ -144,6 +161,7 @@ async function launchGame() {
             targetVersion.value,
             password.value || undefined,
         );
+        launched.value = true;
         message.value = t('join.launched', { pid });
     } catch (reason) {
         error.value = errorMessage(reason);

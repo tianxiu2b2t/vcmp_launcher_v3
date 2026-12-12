@@ -26,6 +26,9 @@ pub struct GameConfig {
     game_exe: Option<String>,
     #[serde(skip_serializing_if = "is_empty")]
     pub username: Option<String>,
+    /// 多个昵称配置（profiles），`username` 是当前使用的那个。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub profiles: Vec<String>,
 }
 
 impl Default for InternetConfig {

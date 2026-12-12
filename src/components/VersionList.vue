@@ -60,7 +60,14 @@ import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { listen } from '../events';
 import { downloadVersion, errorMessage, getRandomObjectId } from '../bridge';
-import { versions, versionsError, versionsLoading, refreshVersions } from '../constants';
+import {
+    downloadLabel,
+    progressbar,
+    refreshVersions,
+    versions,
+    versionsError,
+    versionsLoading,
+} from '../constants';
 import type { VersionStatus } from '../types';
 
 const { t } = useI18n();
@@ -89,17 +96,23 @@ function statusLabel(status: string) {
 
 async function runDownload(version: string): Promise<void> {
     const echoId = await getRandomObjectId();
+    progressbar.value = 0;
+    downloadLabel.value = t('versions.downloading') + ' ' + version;
     const unlisten = await listen<{ status: string; progress: number }>(
         echoId,
         (event) => {
             statusText.value = statusLabel(event.payload.status);
             percent.value = event.payload.progress ?? 0;
+            progressbar.value = percent.value;
+            downloadLabel.value = statusText.value;
         },
     );
     try {
         await downloadVersion(version, echoId);
     } finally {
         unlisten();
+        progressbar.value = 0;
+        downloadLabel.value = '';
     }
 }
 

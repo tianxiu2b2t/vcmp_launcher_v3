@@ -83,7 +83,8 @@
         "checking": "Checking client…",
         "needClient": "This server needs client {version}.",
         "download": "Download {version}",
-        "unsupported": "Server version {version} is not supported."
+        "unsupported": "Server version {version} is not supported.",
+        "ok": "OK"
     },
     "internet": {
         "refresh": "Refresh",
@@ -104,7 +105,11 @@
         "masterUrl": "Server list URL",
         "updateUrl": "Client download URL",
         "updatePassword": "Update password",
-        "proxy": "HTTP proxy (optional)"
+        "proxy": "HTTP proxy (optional)",
+        "back": "Back",
+        "profiles": "Profiles",
+        "addProfile": "New profile name",
+        "add": "Add"
     },
     "about": {
         "built_by": "Driven by Rust + Tauri + Vue 3",
