@@ -53,6 +53,33 @@ export async function pingServer(
     return await invoke('ping_server', { server, millis: millis || 10000 });
 }
 
+export interface FavouriteServer {
+    server: Server;
+    password?: string | null;
+}
+
+export async function listFavourites(): Promise<FavouriteServer[]> {
+    return await invoke('list_favourites');
+}
+
+export async function addFavourite(server: Server, password?: string): Promise<void> {
+    await invoke('add_favourite', { server, password: password || null });
+}
+
+export async function removeFavourite(server: Server): Promise<void> {
+    await invoke('remove_favourite', { server });
+}
+
+export interface HistoryServer {
+    server: Server;
+    version: string;
+    timestamp: string;
+}
+
+export async function listHistory(limit = 50): Promise<HistoryServer[]> {
+    return await invoke('list_history', { limit });
+}
+
 export async function pickGameExe(): Promise<string | null> {
     return await invoke('pick_game_exe');
 }

@@ -48,7 +48,14 @@ pub static ROOT: LazyLock<PathBuf> = LazyLock::new(|| {
     }
 
     #[cfg(not(debug_assertions))]
-    PathBuf::from(Path::new("./"))
+    {
+        // 发布版以 exe 所在目录为根：从快捷方式/计划任务启动时 CWD 不一定是
+        // 安装目录，用相对路径会把 config.toml / appdata 放到 System32（CFG-03）。
+        std::env::current_exe()
+            .ok()
+            .and_then(|path| path.parent().map(|dir| dir.to_path_buf()))
+            .unwrap_or_else(|| PathBuf::from("."))
+    }
 });
 pub static APPDATA_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
     let path = ROOT.join("./appdata");

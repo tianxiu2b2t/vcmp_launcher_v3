@@ -1,0 +1,595 @@
+<template>
+    <div class="launcher">
+        <header class="titlebar">
+            <span class="brand">{{ $t('common.application_name') }}</span>
+            <nav class="tabs">
+                <button
+                    v-for="item in tabs"
+                    :key="item.id"
+                    class="tab"
+                    :class="{ active: tab === item.id }"
+                    @click="tab = item.id"
+                >
+                    {{ $t(item.label) }}
+                </button>
+            </nav>
+            <span class="spacer"></span>
+            <span class="client mono" :title="$t('settings.title')">
+                {{ $t('browser.client') }}: {{ selectedVersion || $t('browser.none') }}
+            </span>
+            <button class="tool" @click="refresh">{{ $t('browser.refresh') }}</button>
+            <button class="tool" @click="addOpen = true">{{ $t('browser.add') }}</button>
+            <button class="tool" @click="settingsOpen = true">{{ $t('browser.settings') }}</button>
+        </header>
+
+        <div v-if="currentLoading" class="statusbar">
+            {{ $t('internet.loading') }} — {{ rows.length }}
+            <span v-if="currentTotal"> / {{ currentTotal }}</span>
+        </div>
+
+        <div class="body">
+            <div class="table-wrap">
+                <table class="servers">
+                    <thead>
+                        <tr>
+                            <th class="col-name" @click="sortBy('name')">
+                                {{ $t('list.servername') }}{{ sortMark('name') }}
+                            </th>
+                            <th class="col-ping" @click="sortBy('ping')">
+                                {{ $t('list.ping') }}{{ sortMark('ping') }}
+                            </th>
+                            <th class="col-players" @click="sortBy('players')">
+                                {{ $t('list.players') }}{{ sortMark('players') }}
+                            </th>
+                            <th class="col-version" @click="sortBy('version')">
+                                {{ $t('list.version') }}{{ sortMark('version') }}
+                            </th>
+                            <th class="col-mode" @click="sortBy('mode')">
+                                {{ $t('list.gamemode') }}{{ sortMark('mode') }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="server in rows"
+                            :key="keyOf(server)"
+                            :class="{ selected: selected && keyOf(server) === keyOf(selected) }"
+                            @click="selected = server"
+                            @dblclick="join"
+                        >
+                            <td class="col-name">
+                                <span v-if="server.password" class="lock">🔒</span>
+                                {{ server.servername || '—' }}
+                            </td>
+                            <td class="col-ping mono">{{ Math.round(toMillis(server.elapsed)) }}</td>
+                            <td class="col-players mono">
+                                {{ server.players }}/{{ server.maxplayers }}
+                            </td>
+                            <td class="col-version mono">{{ server.version }}</td>
+                            <td class="col-mode">{{ server.gamemode }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <p v-if="loading && !rows.length" class="state">
+                    {{ $t('internet.loading') }}
+                </p>
+                <p v-else-if="currentError && !rows.length" class="state error">
+                    {{ currentError }} — {{ $t('internet.hint') }}
+                </p>
+                <p v-else-if="!rows.length" class="state">{{ $t('list.empty') }}</p>
+            </div>
+
+            <aside class="players">
+                <header class="players-head">
+                    {{ $t('browser.players') }}
+                    <span v-if="selected" class="mono">
+                        {{ selected.players }}/{{ selected.maxplayers }}
+                    </span>
+                </header>
+                <ul v-if="selected && selected.players_list.length" class="player-list">
+                    <li v-for="(player, index) in selected.players_list" :key="index">
+                        {{ player }}
+                    </li>
+                </ul>
+                <p v-else class="state small">{{ $t('browser.noPlayers') }}</p>
+            </aside>
+        </div>
+
+        <footer class="info-bar">
+            <div class="info">
+                <strong>{{ selected ? selected.servername || '—' : $t('browser.noServer') }}</strong>
+                <span v-if="selected" class="mono">
+                    {{ selected.server.ip }}:{{ selected.server.port }}
+                </span>
+                <span v-if="selected">{{ selected.version }}</span>
+                <span v-if="selected">{{ selected.gamemode }}</span>
+                <span v-if="selected">{{ selected.map }}</span>
+            </div>
+            <div class="actions">
+                <button
+                    class="tool star"
+                    :disabled="!selected"
+                    :title="$t(isFavourite ? 'browser.removeFavourite' : 'browser.addFavourite')"
+                    @click="toggleFavourite"
+                >
+                    {{ isFavourite ? '★' : '☆' }}
+                </button>
+                <button class="join" :disabled="!selected" @click="join">
+                    {{ $t('browser.join') }}
+                </button>
+            </div>
+        </footer>
+
+        <JoinDialog
+            v-if="joinTarget"
+            :server="joinTarget"
+            :version="selectedVersion"
+            @close="joinTarget = null"
+        />
+        <SettingsModal v-if="settingsOpen" @close="settingsOpen = false" />
+        <AddServerModal
+            v-if="addOpen"
+            @close="addOpen = false"
+            @added="onAdded"
+        />
+    </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue';
+import {
+    addFavourite,
+    errorMessage,
+    listFavourites,
+    listHistory,
+    pingServer,
+    removeFavourite,
+} from '../bridge';
+import {
+    internetServers,
+    internetServersError,
+    internetServersLoading,
+    internetServersTotal,
+    refreshInternetServers,
+    refreshVersions,
+    selectedVersion,
+} from '../constants';
+import type { ServerInfo } from '../types';
+import { toMillis } from '../utils';
+import AddServerModal from './AddServerModal.vue';
+import JoinDialog from './JoinDialog.vue';
+import SettingsModal from './SettingsModal.vue';
+
+type Tab = 'favourites' | 'internet' | 'official' | 'history';
+type SortKey = 'arrival' | 'name' | 'ping' | 'players' | 'version' | 'mode';
+
+const tabs: { id: Tab; label: string }[] = [
+    { id: 'favourites', label: 'tabs.favourites' },
+    { id: 'internet', label: 'tabs.internet' },
+    { id: 'official', label: 'tabs.official' },
+    { id: 'history', label: 'tabs.history' },
+];
+
+const tab = ref<Tab>('internet');
+const favourites = ref<ServerInfo[]>([]);
+const history = ref<ServerInfo[]>([]);
+const favouriteKeys = ref<Set<string>>(new Set());
+const loading = ref(false);
+const error = ref('');
+const selected = ref<ServerInfo | null>(null);
+const joinTarget = ref<ServerInfo | null>(null);
+const settingsOpen = ref(false);
+const addOpen = ref(false);
+const sortKey = ref<SortKey>('arrival');
+const sortAsc = ref(true);
+
+function keyOf(server: ServerInfo) {
+    return server.server.ip + ':' + server.server.port;
+}
+
+function compareBy(key: SortKey, a: ServerInfo, b: ServerInfo) {
+    switch (key) {
+        case 'name':
+            return a.servername.localeCompare(b.servername);
+        case 'ping':
+            return toMillis(a.elapsed) - toMillis(b.elapsed);
+        case 'players':
+            return a.players - b.players;
+        case 'version':
+            return a.version.localeCompare(b.version);
+        case 'mode':
+            return a.gamemode.localeCompare(b.gamemode);
+        default:
+            return 0;
+    }
+}
+
+const rows = computed(() => {
+    let list: ServerInfo[];
+    if (tab.value === 'official') {
+        list = internetServers.value.filter((server) => server.server.official);
+    } else if (tab.value === 'favourites') {
+        list = favourites.value;
+    } else if (tab.value === 'history') {
+        list = history.value;
+    } else {
+        list = internetServers.value;
+    }
+
+    const copy = [...list];
+    // 默认按“出现顺序”显示；点表头才切换排序。
+    if (sortKey.value !== 'arrival') {
+        const direction = sortAsc.value ? 1 : -1;
+        copy.sort((a, b) => direction * compareBy(sortKey.value, a, b));
+    }
+    return copy;
+});
+
+const currentLoading = computed(() => {
+    if (tab.value === 'internet' || tab.value === 'official') {
+        return internetServersLoading.value;
+    }
+    return loading.value;
+});
+
+const currentTotal = computed(() => {
+    if (tab.value === 'internet' || tab.value === 'official') {
+        return internetServersTotal.value;
+    }
+    return 0;
+});
+
+function sortBy(key: SortKey) {
+    if (sortKey.value === key) {
+        sortAsc.value = !sortAsc.value;
+    } else {
+        sortKey.value = key;
+        sortAsc.value = true;
+    }
+}
+
+function sortMark(key: SortKey) {
+    if (sortKey.value !== key) return '';
+    return sortAsc.value ? ' ▲' : ' ▼';
+}
+
+const currentError = computed(() => {
+    if (tab.value === 'internet' || tab.value === 'official') {
+        return internetServersError.value;
+    }
+    return error.value;
+});
+
+const isFavourite = computed(() => {
+    if (!selected.value) return false;
+    return favouriteKeys.value.has(keyOf(selected.value));
+});
+
+watch(rows, (list) => {
+    if (!selected.value || !list.some((server) => keyOf(server) === keyOf(selected.value!))) {
+        selected.value = list[0] ?? null;
+    }
+});
+
+watch(tab, (value) => {
+    if (value === 'favourites' && !favourites.value.length) loadFavourites();
+    if (value === 'history' && !history.value.length) loadHistory();
+});
+
+onMounted(() => {
+    refreshVersions();
+    refreshInternetServers();
+    loadFavourites();
+});
+
+async function loadFavourites() {
+    loading.value = true;
+    error.value = '';
+    favourites.value = [];
+    try {
+        const saved = await listFavourites();
+        favouriteKeys.value = new Set(
+            saved.map((item) => item.server.ip + ':' + item.server.port),
+        );
+        // 逐个 ping，先返回的先出现。
+        await Promise.all(
+            saved.map(async (item) => {
+                try {
+                    favourites.value.push(await pingServer(item.server, 4000));
+                } catch {
+                    // 收藏的服务器可能离线，跳过即可。
+                }
+            }),
+        );
+    } catch (reason) {
+        error.value = errorMessage(reason);
+    } finally {
+        loading.value = false;
+    }
+}
+
+async function loadHistory() {
+    loading.value = true;
+    error.value = '';
+    history.value = [];
+    try {
+        const saved = await listHistory(50);
+        const seen = new Set<string>();
+        const servers = saved
+            .map((item) => item.server)
+            .filter((server) => {
+                const key = server.ip + ':' + server.port;
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
+        await Promise.all(
+            servers.map(async (server) => {
+                try {
+                    history.value.push(await pingServer(server, 4000));
+                } catch {
+                    // 历史服务器可能已下线。
+                }
+            }),
+        );
+    } catch (reason) {
+        error.value = errorMessage(reason);
+    } finally {
+        loading.value = false;
+    }
+}
+
+async function refresh() {
+    if (tab.value === 'favourites') {
+        await loadFavourites();
+    } else if (tab.value === 'history') {
+        await loadHistory();
+    } else {
+        await refreshInternetServers();
+    }
+}
+
+async function toggleFavourite() {
+    if (!selected.value) return;
+    const server = selected.value.server;
+    try {
+        if (isFavourite.value) {
+            await removeFavourite(server);
+        } else {
+            await addFavourite(server);
+        }
+        await loadFavourites();
+    } catch (reason) {
+        error.value = errorMessage(reason);
+    }
+}
+
+function join() {
+    if (selected.value) {
+        joinTarget.value = selected.value;
+    }
+}
+
+function onAdded() {
+    tab.value = 'favourites';
+    loadFavourites();
+}
+</script>
+
+<style scoped>
+.launcher {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    background: #f0f0f0;
+    color: #000;
+    font-family: Tahoma, 'Segoe UI', sans-serif;
+    font-size: 12px;
+}
+.titlebar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 6px 0;
+    background: #f0f0f0;
+    border-bottom: 1px solid #a0a0a0;
+}
+.brand {
+    font-weight: bold;
+    margin-right: 10px;
+    padding-bottom: 4px;
+}
+.tabs {
+    display: flex;
+    gap: 2px;
+}
+.tab {
+    padding: 3px 12px;
+    border: 1px solid #a0a0a0;
+    border-bottom: none;
+    background: #e4e4e4;
+    font-size: 12px;
+    cursor: pointer;
+}
+.tab.active {
+    background: #fff;
+    position: relative;
+    top: 1px;
+    font-weight: bold;
+}
+.spacer {
+    flex: 1 1 auto;
+}
+.client {
+    margin-right: 8px;
+    color: #444;
+}
+.tool {
+    padding: 2px 8px;
+    font-size: 12px;
+    border: 1px solid #7a7a7a;
+    background: #f5f5f5;
+    cursor: pointer;
+}
+.tool:disabled {
+    color: #999;
+    cursor: default;
+}
+.body {
+    flex: 1 1 auto;
+    display: flex;
+    gap: 4px;
+    min-height: 0;
+    padding: 4px;
+}
+.table-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: auto;
+    border: 1px solid #a0a0a0;
+    background: #fff;
+}
+table.servers {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+.servers th {
+    position: sticky;
+    top: 0;
+    background: #ececec;
+    border-bottom: 1px solid #a0a0a0;
+    border-right: 1px solid #d0d0d0;
+    padding: 3px 4px;
+    text-align: left;
+    font-weight: normal;
+    white-space: nowrap;
+}
+.servers td {
+    padding: 2px 4px;
+    border-bottom: 1px solid #eee;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.servers tbody tr {
+    cursor: default;
+}
+.servers tbody tr.selected {
+    background: #316ac5;
+    color: #fff;
+}
+.col-name {
+    width: auto;
+}
+.col-ping {
+    width: 52px;
+    text-align: right;
+}
+.col-players {
+    width: 64px;
+    text-align: right;
+}
+.col-version {
+    width: 72px;
+}
+.col-mode {
+    width: 180px;
+}
+.players {
+    width: 210px;
+    flex: 0 0 210px;
+    border: 1px solid #a0a0a0;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.players-head {
+    background: #ececec;
+    border-bottom: 1px solid #a0a0a0;
+    padding: 3px 6px;
+    display: flex;
+    justify-content: space-between;
+}
+.player-list {
+    margin: 0;
+    padding: 4px 6px;
+    list-style: none;
+    overflow: auto;
+}
+.player-list li {
+    padding: 1px 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.info-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px;
+    border-top: 1px solid #a0a0a0;
+    background: #f0f0f0;
+}
+.info {
+    flex: 1 1 auto;
+    display: flex;
+    gap: 12px;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.info strong {
+    font-weight: bold;
+}
+.actions {
+    display: flex;
+    gap: 4px;
+}
+.star {
+    width: 30px;
+}
+.join {
+    min-width: 90px;
+    padding: 3px 12px;
+    font-weight: bold;
+    border: 1px solid #7a7a7a;
+    background: #e1e1e1;
+    cursor: pointer;
+}
+.join:disabled {
+    color: #999;
+    cursor: default;
+}
+.state {
+    margin: 8px;
+    color: #444;
+}
+.state.error {
+    color: #b00020;
+}
+.state.small {
+    font-size: 11px;
+    padding: 4px 6px;
+}
+.statusbar {
+    padding: 2px 6px;
+    font-size: 11px;
+    color: #444;
+    background: #e8e8e8;
+    border-bottom: 1px solid #c0c0c0;
+}
+.servers th {
+    cursor: pointer;
+    user-select: none;
+}
+.mono {
+    font-family: Consolas, monospace;
+}
+.lock {
+    margin-right: 2px;
+}
+</style>

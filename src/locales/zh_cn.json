@@ -1,7 +1,11 @@
 {
     "tabs": {
         "home": "首页",
+        "favourites": "收藏",
         "internet": "互联网",
+        "official": "官方",
+        "history": "历史",
+        "versions": "客户端",
         "settings": "设置",
         "about": "关于"
     },
@@ -18,8 +22,31 @@
     "servers": {
         "join": "加入"
     },
+    "browser": {
+        "client": "客户端",
+        "none": "未选择",
+        "change": "更换",
+        "players": "玩家",
+        "noPlayers": "暂无在线玩家",
+        "noServer": "未选择服务器",
+        "join": "加入服务器",
+        "refresh": "刷新",
+        "add": "添加服务器",
+        "settings": "设置",
+        "addFavourite": "加入收藏",
+        "removeFavourite": "取消收藏"
+    },
+    "add": {
+        "title": "添加服务器",
+        "address": "地址",
+        "add": "添加",
+        "cancel": "取消",
+        "invalid": "请使用 host:port，例如 127.0.0.1:8192"
+    },
     "versions": {
         "title": "客户端版本",
+        "listTitle": "客户端版本",
+        "pageHint": "已安装的客户端保存在 appdata/versions。",
         "loading": "加载中…",
         "refresh": "刷新",
         "error": "获取客户端版本失败",
@@ -33,18 +60,19 @@
         "reinstall": "重新安装",
         "install": "安装",
         "empty": "没有可用的客户端版本",
-        "hint": "安装会从 u04 镜像下载官方包，校验通过后原子替换旧文件。",
+        "hint": "从 u04 镜像下载官方包，并原子替换旧文件。",
         "downloading": "正在下载…",
         "unpacking": "正在解包…",
         "done": "完成"
     },
     "home": {
         "title": "Vice City Multiplayer",
-        "subtitle": "先选择客户端版本，然后在「互联网」页加入服务器。"
+        "subtitle": "选一个服务器，用已安装的客户端加入。"
     },
     "join": {
         "password": "密码（可选）",
-        "noVersion": "请先在首页安装一个客户端版本。",
+        "noVersion": "还没有选择客户端——请到 设置 → 客户端版本 安装。",
+        "install": "去安装客户端",
         "cancel": "取消",
         "launch": "启动",
         "launched": "游戏已启动（PID {pid}）"
@@ -58,14 +86,16 @@
         "noClient": "未选择"
     },
     "settings": {
+        "title": "设置",
+        "ok": "确定",
         "game": "游戏",
         "network": "网络",
         "browse": "浏览…",
-        "gameExe": "GTA: Vice City 可执行文件",
+        "gameExe": "GTA: Vice City",
         "username": "用户名",
         "masterUrl": "服务器列表网址",
         "updateUrl": "客户端下载网址",
-        "updatePassword": "更新密码（可选）"
+        "updatePassword": "更新密码"
     },
     "about": {
         "built_by": "由 Rust + Tauri + Vue3 驱动",

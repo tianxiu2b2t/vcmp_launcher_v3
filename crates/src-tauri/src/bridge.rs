@@ -77,6 +77,45 @@ pub fn random_object_id() -> String {
 }
 
 #[tauri::command]
+pub async fn list_favourites() -> tauri::Result<Vec<launcher_core::models::ServerFromDatabase>> {
+    Ok(launcher_core::database::get_database()
+        .query_favourites()
+        .await)
+}
+
+#[tauri::command]
+pub async fn add_favourite(server: Server, password: Option<String>) -> tauri::Result<()> {
+    let database = launcher_core::database::get_database();
+    match password {
+        Some(password) if !password.is_empty() => {
+            database.add_favourite_with_password(&server, password).await
+        }
+        _ => database.add_favourite(&server).await,
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn remove_favourite(server: Server) -> tauri::Result<()> {
+    launcher_core::database::get_database()
+        .remove_favourite(&server)
+        .await;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn list_history(limit: usize) -> tauri::Result<Vec<launcher_core::models::HistoryServerFromDatabase>> {
+    Ok(launcher_core::database::get_database()
+        .query_history(0, limit)
+        .await)
+}
+
+#[tauri::command]
 pub async fn launch(server: Server, version: &str, password: Option<String>) -> tauri::Result<u32> {
-    Ok(launcher_core::launch::launch(server, version, password)?)
+    let pid = launcher_core::launch::launch(server.clone(), version, password)?;
+    // 原版浏览器会在 History 里留下“刚加入过的服务器”。
+    let _ = launcher_core::database::get_database()
+        .insert_history(&server, version)
+        .await;
+    Ok(pid)
 }

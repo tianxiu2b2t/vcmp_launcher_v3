@@ -33,3 +33,4 @@ screenshots
 .cargo-home
 .pnpm-store
 appdata
+.tmp

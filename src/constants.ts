@@ -19,8 +19,12 @@ export const routes = [
     },
     {
         path: '/internet',
-        name: 'Internet',
-        component: () => import('./views/Internet.vue'),
+        redirect: '/',
+    },
+    {
+        path: '/versions',
+        name: 'Versions',
+        component: () => import('./views/Versions.vue'),
     },
     {
         path: '/settings',
@@ -67,7 +71,9 @@ watch(
 })();
 
 export const internetServers = ref<ServerInfo[]>([]);
-/** 服务器列表加载中（拉列表 + 批量 ping） */
+/** 本次要 ping 的服务器总数（用于进度显示） */
+export const internetServersTotal = ref(0);
+/** 服务器列表加载中（拉列表 + 逐个 ping） */
 export const internetServersLoading = ref(false);
 /** 拉取服务器列表失败时的错误信息（网络不可用、镜像站异常等），为空表示没出错 */
 export const internetServersError = ref('');
@@ -76,33 +82,25 @@ export async function refreshInternetServers() {
     if (internetServersLoading.value) return;
     internetServersLoading.value = true;
     internetServersError.value = '';
+    internetServers.value = [];
+    internetServersTotal.value = 0;
     try {
         const servers = await fetchInternetServers();
-        // 单个服务器 ping 失败不应影响整个列表，因此逐个捕获
-        const results = await Promise.all(
-            servers.map(async (v) => {
+        internetServersTotal.value = servers.length;
+        // 逐个 ping，谁先回来谁先显示；顺序就是“出现顺序”（原版行为）。
+        await Promise.all(
+            servers.map(async (server) => {
                 try {
-                    return await pingServer(v);
+                    const info = await pingServer(server);
+                    internetServers.value.push(info);
                 } catch (error) {
                     console.warn(
-                        `[internet] ping ${hashServer(v)} failed:`,
+                        '[internet] ping ' + hashServer(server) + ' failed:',
                         errorMessage(error),
                     );
-                    return null;
                 }
             }),
         );
-        for (const server of results) {
-            if (!server) continue;
-            const idx = internetServers.value.findIndex(
-                (s) => hashServer(server.server) === hashServer(s.server),
-            );
-            if (idx !== -1) {
-                internetServers.value[idx] = server;
-                continue;
-            }
-            internetServers.value.push(server);
-        }
     } catch (error) {
         internetServersError.value = errorMessage(error);
         console.error('[internet] fetch servers failed:', error);

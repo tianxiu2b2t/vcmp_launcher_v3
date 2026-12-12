@@ -27,6 +27,10 @@ pub async fn run() -> tauri::Result<()> {
             bridge::list_installed_versions,
             bridge::download_version,
             bridge::random_object_id,
+            bridge::list_favourites,
+            bridge::add_favourite,
+            bridge::remove_favourite,
+            bridge::list_history,
             bridge::launch
         ])
         .run(tauri::generate_context!())
