@@ -3,6 +3,15 @@
 > 用途：把「上一轮发生了什么、下一轮从哪里接着干」记下来，换会话后先读这一份。
 > 时间基准：**2026-10-12 14:17 UTC / 2026-10-12 22:17 (UTC+8)**。
 
+## v3 起点（2026-12-12 14:36 UTC / 22:36 UTC+8）
+
+- 工作区：`/develop/vcmp/vcmp_launcher_v3`；代码从 v2 `299ad43` 导入，**git 历史保留**（提交叠加在 v2 之上）。
+- 决策：Q1 复用 v2 代码；Q2 阶段一先做「和原版一样」的启动器，`vcmpcn.dll` 补丁后置；Q7 优先 stable。
+- M0 完成：DL-01（`get_update_url` 回退）修复 + 3 个单测；移除 `feature(junction_point)`，`link.rs` 改 `cmd /C mklink /J`。
+- 验证：`CARGO_HOME=$PWD/.cargo-home cargo +stable test -p launcher_core --locked` → **3 passed**（stable 1.100）。
+- 环境坑：`/root/.cargo` 只读，且 `/tmp` 在**每条命令里都是独立临时目录**；`CARGO_HOME` 必须放在工作区 `.cargo-home`（已 gitignore）。
+- 下一轮：M1 下载层（多源、静态 build 表、类型化错误、原子解包、SHA-256）。问题编号与契约见 `ENTRY.md` §4/§5。
+
 ## 1. 本轮做了什么
 
 - 通读了整仓库（前端 `src/**`、`crates/src-tauri`、`crates/launcher_core`、`crates/vcmp_core`、构建脚本与配置）。
