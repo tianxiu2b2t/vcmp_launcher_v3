@@ -112,8 +112,17 @@
         "add": "Add"
     },
     "about": {
-        "built_by": "Driven by Rust + Tauri + Vue 3",
-        "features": "A simple, fast and good-looking multiplayer launcher"
+        "title": "About",
+        "description": "A lightweight Vice City Multiplayer launcher: server browser, client management and one-click join.",
+        "featuresTitle": "Features",
+        "f1": "Favourites / Internet / Official / History server browsing",
+        "f2": "Auto-matches the client version to the server",
+        "f3": "Download or batch-download client versions",
+        "f4": "Quick join with password support, history and profiles",
+        "f5": "HTTP proxy and DNS hostname support",
+        "links": "Links",
+        "issues": "Issues",
+        "credits": "Built with Rust, Tauri and Vue. VC:MP is a community project; this launcher is unofficial."
     },
     "window": {
         "minimize": "Minimize",

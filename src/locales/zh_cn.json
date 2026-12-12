@@ -112,8 +112,17 @@
         "add": "添加"
     },
     "about": {
-        "built_by": "由 Rust + Tauri + Vue3 驱动",
-        "features": "一个简单，快速上手，美观的联机器"
+        "title": "关于",
+        "description": "一个轻量的 Vice City Multiplayer 启动器：服务器浏览器、客户端管理与一键加入。",
+        "featuresTitle": "功能",
+        "f1": "收藏 / 互联网 / 官方 / 历史 四类服务器浏览",
+        "f2": "按服务器版本自动匹配客户端",
+        "f3": "客户端版本下载 / 批量下载",
+        "f4": "支持密码、历史记录与多昵称 profiles",
+        "f5": "HTTP 代理与域名解析",
+        "links": "链接",
+        "issues": "问题反馈",
+        "credits": "由 Rust、Tauri 与 Vue 构建。VC:MP 是社区项目，本启动器为非官方工具。"
     },
     "window": {
         "minimize": "最小化",

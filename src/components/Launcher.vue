@@ -2,7 +2,10 @@
     <div class="launcher">
         <header class="titlebar" data-tauri-drag-region @mousedown="startDrag">
             <span class="brand" data-tauri-drag-region>{{ $t('common.application_name') }}</span>
-            <nav class="tabs">
+            <span v-if="settingsOpen || aboutOpen" class="page-label">
+                {{ settingsOpen ? $t('settings.title') : $t('about.title') }}
+            </span>
+            <nav v-if="!settingsOpen && !aboutOpen" class="tabs">
                 <button
                     v-for="item in tabs"
                     :key="item.id"
@@ -12,12 +15,18 @@
                 >
                     {{ $t(item.label) }}
                 </button>
+                <button class="tab" @click="aboutOpen = true">
+                    {{ $t('tabs.about') }}
+                </button>
             </nav>
             <span class="spacer"></span>
-            <span class="client">{{ $t('browser.autoClient') }}</span>
-            <button class="tool" @click="refresh">{{ $t('browser.refresh') }}</button>
-            <button class="tool" @click="addOpen = true">{{ $t('browser.add') }}</button>
-            <button class="tool" @click="settingsOpen = true">{{ $t('browser.settings') }}</button>
+            <template v-if="!settingsOpen && !aboutOpen">
+                <button class="tool" @click="refresh">{{ $t('browser.refresh') }}</button>
+                <button class="tool" @click="addOpen = true">{{ $t('browser.add') }}</button>
+                <button class="tool" @click="settingsOpen = true">
+                    {{ $t('browser.settings') }}
+                </button>
+            </template>
             <span v-if="downloadLabel" class="download-pill">
                 {{ downloadLabel }} · {{ Math.round(progressbar) }}%
             </span>
@@ -40,7 +49,7 @@
             <span v-if="currentTotal"> / {{ currentTotal }}</span>
         </div>
 
-        <div v-if="!settingsOpen" class="body">
+        <div v-if="!settingsOpen && !aboutOpen" class="body">
             <div class="table-wrap">
                 <table class="servers">
                     <thead>
@@ -109,7 +118,7 @@
             </aside>
         </div>
 
-        <footer v-if="!settingsOpen" class="info-bar">
+        <footer v-if="!settingsOpen && !aboutOpen" class="info-bar">
             <div class="info">
                 <strong>{{ selected ? selected.servername || '—' : $t('browser.noServer') }}</strong>
                 <span v-if="selected" class="mono">
@@ -140,6 +149,7 @@
             @close="joinTarget = null"
         />
         <SettingsPage v-if="settingsOpen" @close="settingsOpen = false" />
+        <AboutPage v-if="aboutOpen" @close="aboutOpen = false" />
         <AddServerModal
             v-if="addOpen"
             @close="addOpen = false"
@@ -174,6 +184,7 @@ import { toMillis } from '../utils';
 import AddServerModal from './AddServerModal.vue';
 import JoinDialog from './JoinDialog.vue';
 import SettingsPage from './SettingsPage.vue';
+import AboutPage from './AboutPage.vue';
 
 type Tab = 'favourites' | 'internet' | 'official' | 'history';
 type SortKey = 'arrival' | 'name' | 'ping' | 'players' | 'version' | 'mode';
@@ -194,6 +205,7 @@ const error = ref('');
 const selected = ref<ServerInfo | null>(null);
 const joinTarget = ref<ServerInfo | null>(null);
 const settingsOpen = ref(false);
+const aboutOpen = ref(false);
 const addOpen = ref(false);
 const sortKey = ref<SortKey>('arrival');
 const sortAsc = ref(true);
@@ -919,6 +931,16 @@ table.servers {
     background: color-mix(in srgb, var(--main-color) 16%, transparent);
     color: var(--color);
     font-size: 11px;
+    white-space: nowrap;
+}
+</style>
+
+
+<style scoped>
+.page-label {
+    font-size: 15px;
+    font-weight: 600;
+    opacity: 0.85;
     white-space: nowrap;
 }
 </style>
