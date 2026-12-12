@@ -23,8 +23,34 @@ fn create_symlink_for_file(src: impl AsRef<Path>, dst: impl AsRef<Path>) -> anyh
     Ok(())
 }
 
+/// 在 Windows 上创建目录联接（junction）。
+///
+/// v2 用的是 nightly-only 的 `std::os::windows::fs::junction_point`，会把整个
+/// workspace 锁在 nightly（Q7 要求尽量 stable）。这里改用系统自带的
+/// `mklink /J`：Win7+ 可用、无需管理员权限，也不引入新依赖。
+#[cfg(target_family = "windows")]
+fn create_junction(target: &Path, link: &Path) -> std::io::Result<()> {
+    use std::os::windows::process::CommandExt;
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let status = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(link)
+        .arg(target)
+        .creation_flags(CREATE_NO_WINDOW)
+        .status()?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(std::io::Error::other(format!(
+            "`mklink /J {}` -> `{}` failed: {status}",
+            link.display(),
+            target.display()
+        )))
+    }
+}
+
 fn create_symlink_for_dir(src: impl AsRef<Path>, dst: impl AsRef<Path>) -> anyhow::Result<()> {
-    #[allow(unused)]
     let src = path::absolute(src.as_ref())?;
     let dst = path::absolute(dst.as_ref())?;
     // remove link first
@@ -36,12 +62,19 @@ fn create_symlink_for_dir(src: impl AsRef<Path>, dst: impl AsRef<Path>) -> anyho
     if !src.exists() {
         std::fs::create_dir_all(&src)?;
     }
-    // std::fs::hard_link(src, dst)?;
     #[cfg(target_family = "windows")]
-    std::os::windows::fs::junction_point(src, dst)?;
-    // #[cfg(not(target_family = "windows"))]
-    // std::os::unix::fs::symlink(src, dst)?;
-    // use juf
+    if let Err(e) = create_junction(&src, &dst) {
+        // 建不了 junction（例如 cmd/mklink 不可用）就退化成真实目录：
+        // 游戏仍能启动，只是 serverlogs/store 不再跨版本共享。
+        event!(
+            Level::WARN,
+            "Failed to create junction {} -> {}: {}; fallback to plain directory",
+            dst.display(),
+            src.display(),
+            e
+        );
+        std::fs::create_dir_all(&dst)?;
+    }
     Ok(())
 }
 

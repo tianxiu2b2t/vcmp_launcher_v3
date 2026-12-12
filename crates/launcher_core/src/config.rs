@@ -60,12 +60,13 @@ impl InternetConfig {
                     .map_err(|e| {
                         event!(
                             Level::ERROR,
-                            "Failed to parse master url: '{url_str}', use default, {e}"
+                            "Failed to parse update url: '{url_str}', use default, {e}"
                         )
                     })
                     .ok()
             })
-            .unwrap_or_else(|| MIRROR_MASTER_URLS[0].clone())
+            // 注意：这里必须回退到 update 镜像；v2 曾误用 MIRROR_MASTER_URLS（DL-01）。
+            .unwrap_or_else(|| MIRROR_UPDATE_URLS[0].clone())
     }
 }
 
@@ -121,4 +122,43 @@ pub fn save_config(config: &Config) -> anyhow::Result<()> {
     let content = toml::to_string_pretty(config)?;
     std::fs::write(CONFIG_PATH.to_path_buf(), content)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn invalid() -> Option<String> {
+        Some("not a url".to_string())
+    }
+
+    #[test]
+    fn update_url_falls_back_to_update_mirror() {
+        let config = InternetConfig {
+            master_url: None,
+            update_url: invalid(),
+            password: None,
+        };
+        assert_eq!(config.get_update_url(), MIRROR_UPDATE_URLS[0].clone());
+    }
+
+    #[test]
+    fn master_url_falls_back_to_master_mirror() {
+        let config = InternetConfig {
+            master_url: invalid(),
+            update_url: None,
+            password: None,
+        };
+        assert_eq!(config.get_master_url(), MIRROR_MASTER_URLS[0].clone());
+    }
+
+    #[test]
+    fn update_url_keeps_configured_value() {
+        let config = InternetConfig {
+            master_url: None,
+            update_url: Some("http://u04.thijn.ovh".to_string()),
+            password: None,
+        };
+        assert_eq!(config.get_update_url().as_str(), "http://u04.thijn.ovh/");
+    }
 }

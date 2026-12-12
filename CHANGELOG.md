@@ -3,6 +3,29 @@
 > 记录本仓库的实际改动，**精确到时间（时区 UTC，括号内为 UTC+8）**。
 > 格式：`## [YYYY-MM-DD HH:MM UTC (HH:MM UTC+8)] 标题`，下面按「新增 / 修改 / 验证 / 备注」列出具体内容。
 
+## [2026-12-12 14:36 UTC (2026-12-12 22:36 UTC+8)] v3 启动：导入 v2 基线、修 update_url 回退、迁移 stable
+
+### 新增
+- `ENTRY.md`：v3 入口文档（目标/边界、v2 代码核验、65 条问题、契约、阶段化里程碑、验收、决策）。
+- `vcmp_launcher_v2.md`：任务书归档（与 `/develop/vcmp/game/vcmp_launcher_v2.md` 一致）。
+- `crates/launcher_core/src/config.rs`：3 个单测（update/master 回退、配置值生效）。
+
+### 修改
+- 工作区从 v2 `299ad43` 导入（`git archive` 导出 + `.git` 复制，历史保留）。
+- `config.rs::get_update_url`：解析失败回退 `MIRROR_UPDATE_URLS[0]`（原为 `MIRROR_MASTER_URLS[0]`），日志文案改为 update（DL-01）。
+- `link.rs` / `lib.rs`：删除 `cfg_attr(..., feature(junction_point))`；目录联接改 `cmd /C mklink /J`（`CREATE_NO_WINDOW`），失败退化为真实目录并打 WARN（ENG-03 / Q7）。
+- `.gitignore`：忽略工作区 `.cargo-home`（本机 registry 只读时的副本）。
+
+### 验证
+- ✅ `CARGO_HOME=$PWD/.cargo-home cargo +stable test -p launcher_core --locked` → 3 passed / 0 failed（stable 1.100）。
+- ✅ `lib.rs` 不再有 nightly feature 属性，crate 可在 stable 编译。
+- ⚠️ Windows/i686 目标未验证（本机无 Windows 工具链/真机）；`mklink /J` 分支需在 Windows 上实测。
+
+### 备注
+- 决策（Q1/Q2/Q7）：复用 v2 代码；阶段一先做「和原版一样」的启动器，补丁（`vcmpcn.dll`）后置；优先 stable。
+- 环境坑：`/root/.cargo` 只读，且 `/tmp` 在每条命令里是独立临时目录，`CARGO_HOME` 必须放在工作区内（`.cargo-home`，已 gitignore）。
+- 前端依赖（`node_modules`）尚未安装，`pnpm build` 未跑。
+
 ## [2026-10-12 14:17 UTC (2026-10-12 22:17 UTC+8)] 修复服务器列表获取失败导致的 panic，并把网络错误呈现到界面
 
 ### 问题（用户实测日志）
