@@ -1,5 +1,4 @@
 import { computed, ref, toRef, watch } from 'vue';
-import { createRouter, createWebHistory } from 'vue-router';
 import {
     errorMessage,
     fetchInternetServers,
@@ -10,43 +9,6 @@ import {
 } from './bridge';
 import { ServerInfo, VersionStatus } from './types';
 import { hashServer } from './utils';
-
-export const routes = [
-    {
-        path: '/',
-        name: 'Home',
-        component: () => import('./views/Home.vue'),
-    },
-    {
-        path: '/internet',
-        redirect: '/',
-    },
-    {
-        path: '/versions',
-        name: 'Versions',
-        component: () => import('./views/Versions.vue'),
-    },
-    {
-        path: '/settings',
-        name: 'Settings',
-        component: () => import('./views/Settings.vue'),
-    },
-    {
-        path: '/about',
-        name: 'About',
-        component: () => import('./views/About.vue'),
-    },
-    {
-        path: '/debug',
-        name: 'Debug',
-        component: () => import('./views/Debug.vue'),
-    },
-];
-
-export const router = createRouter({
-    history: createWebHistory(),
-    routes,
-});
 
 export const systemDarkMode = computed(() => {
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
