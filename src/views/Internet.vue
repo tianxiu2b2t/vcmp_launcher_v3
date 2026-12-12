@@ -1,5 +1,12 @@
 <template>
     <div class="internet">
+        <p class="client">
+            {{ $t('internet.client') }}:
+            <span class="mono">
+                {{ selectedVersion || $t('internet.noClient') }}
+            </span>
+        </p>
+
         <div class="toolbar">
             <span v-if="internetServers.length" class="count">
                 {{ internetServers.length }}
@@ -27,24 +34,45 @@
             {{ $t('list.empty') }}
         </p>
 
-        <ServerList v-else :data="internetServers"></ServerList>
+        <ServerList v-else :data="internetServers" @join="onJoin" />
+
+        <JoinDialog
+            v-if="joinTarget"
+            :server="joinTarget"
+            :version="selectedVersion"
+            @close="joinTarget = null"
+        />
     </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue';
+import { onMounted, ref } from 'vue';
 import {
     internetServers,
     internetServersError,
     internetServersLoading,
     refreshInternetServers,
+    selectedVersion,
 } from '../constants';
+import type { ServerInfo } from '../types';
+import JoinDialog from '../components/JoinDialog.vue';
 import ServerList from '../components/ServerList.vue';
+
+const joinTarget = ref<ServerInfo | null>(null);
+
+function onJoin(server: ServerInfo) {
+    joinTarget.value = server;
+}
 
 onMounted(refreshInternetServers);
 </script>
 
 <style scoped>
+.client {
+    margin: 0 0 8px;
+    font-size: 0.85rem;
+    opacity: 0.75;
+}
 .toolbar {
     display: flex;
     align-items: center;
@@ -52,11 +80,9 @@ onMounted(refreshInternetServers);
     gap: 8px;
     margin-bottom: 8px;
 }
-
 .count {
     opacity: 0.6;
 }
-
 .refresh {
     padding: 4px 12px;
     border-radius: 4px;
@@ -65,17 +91,17 @@ onMounted(refreshInternetServers);
     color: var(--main-color);
     cursor: pointer;
 }
-
 .refresh:disabled {
     opacity: 0.5;
     cursor: default;
 }
-
 .state {
     color: var(--color);
 }
-
 .state.error {
     color: #e5484d;
+}
+.mono {
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 </style>

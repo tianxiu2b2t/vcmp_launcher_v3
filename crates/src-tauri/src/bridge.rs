@@ -30,21 +30,45 @@ pub async fn ping_server(
     Ok(launcher_core::server::get_server_info(&server, millis).await?)
 }
 
+/// 让用户选择 GTA: Vice City 的可执行文件（原版启动器的 Browse）。
 #[tauri::command]
-pub fn open_folder_dialog() -> Option<String> {
-    None
+pub async fn pick_game_exe(app: tauri::AppHandle) -> Option<String> {
+    use tauri_plugin_dialog::DialogExt;
+
+    app.dialog()
+        .file()
+        .add_filter("GTA: Vice City", &["exe"])
+        .blocking_pick_file()
+        .and_then(|path| path.into_path().ok())
+        .map(|path| path.to_string_lossy().to_string())
 }
 
+#[tauri::command]
+pub fn list_versions() -> Vec<launcher_core::builds::VersionStatus> {
+    launcher_core::builds::statuses()
+}
 
 #[tauri::command]
-pub async fn download_resource(app_handle: AppHandle, version: &str, echo_id: &str) -> tauri::Result<String> {
+pub fn list_installed_versions() -> Vec<launcher_core::builds::InstalledVersion> {
+    launcher_core::builds::installed()
+}
+
+#[tauri::command]
+pub async fn download_version(
+    app_handle: AppHandle,
+    version: &str,
+    echo_id: &str,
+) -> tauri::Result<launcher_core::builds::InstalledVersion> {
     let mut progressbar = TauriProgressbar::new(echo_id.to_string(), app_handle);
-    progressbar.set_status("Downloading resource");
-    let data = launcher_core::resource::download_resource(version, Some(&mut progressbar)).await?;
-    progressbar.set_status("Unpacking resource");
-    let version = launcher_core::resource::unpack_resource(version, &data)?;
+    progressbar.set_status("Downloading");
+    let data = launcher_core::resource::download_archive(version, Some(&mut progressbar))
+        .await
+        .map_err(anyhow::Error::new)?;
+    progressbar.set_status("Unpacking");
+    let installed = launcher_core::resource::install_archive(version, &data)
+        .map_err(anyhow::Error::new)?;
     progressbar.set_status("Done");
-    Ok(version)
+    Ok(installed)
 }
 
 #[tauri::command]

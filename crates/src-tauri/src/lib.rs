@@ -16,12 +16,16 @@ pub async fn run() -> tauri::Result<()> {
     launcher_core::database::init_database().await;
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             bridge::get_config,
             bridge::set_config,
             bridge::fetch_internet_servers,
             bridge::ping_server,
-            bridge::download_resource,
+            bridge::pick_game_exe,
+            bridge::list_versions,
+            bridge::list_installed_versions,
+            bridge::download_version,
             bridge::random_object_id,
             bridge::launch
         ])

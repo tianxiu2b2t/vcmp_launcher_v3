@@ -46,7 +46,7 @@ onUnmounted(() => {
 
 <template>
     <div class="heading">
-        <span class="clip">Vice City Multiplayer Launcher V2</span>
+        <span class="clip">Vice City Multiplayer Launcher</span>
         <div class="built-by-container">
             <span ref="textRef" class="text-content">
                 {{ $t('about.built_by') }}

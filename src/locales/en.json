@@ -15,10 +15,60 @@
         "password": "Password",
         "empty": "No servers"
     },
+    "servers": {
+        "join": "Join"
+    },
+    "versions": {
+        "title": "Client versions",
+        "loading": "Loading…",
+        "refresh": "Refresh",
+        "error": "Failed to list client versions",
+        "version": "Version",
+        "platform": "Platform",
+        "status": "Status",
+        "xp": "XP compatible",
+        "vista": "Vista+",
+        "installed": "Installed",
+        "notInstalled": "Not installed",
+        "reinstall": "Reinstall",
+        "install": "Install",
+        "empty": "No client versions",
+        "hint": "Installing downloads the official package from the u04 mirror and replaces the old files atomically.",
+        "downloading": "Downloading…",
+        "unpacking": "Unpacking…",
+        "done": "Done"
+    },
+    "home": {
+        "title": "Vice City Multiplayer",
+        "subtitle": "Pick a client version, then join a server from the Internet tab."
+    },
+    "join": {
+        "password": "Password (optional)",
+        "noVersion": "Install a client version on the Home page first.",
+        "cancel": "Cancel",
+        "launch": "Launch",
+        "launched": "Game launched (PID {pid})"
+    },
     "internet": {
         "refresh": "Refresh",
         "loading": "Fetching server list…",
         "error": "Failed to fetch the server list",
-        "hint": "Check your network, or change the master list URL in Settings"
+        "hint": "Check your network, or change the master list URL in Settings",
+        "client": "Client",
+        "noClient": "not selected"
+    },
+    "settings": {
+        "game": "Game",
+        "network": "Network",
+        "browse": "Browse…",
+        "gameExe": "GTA: Vice City executable",
+        "username": "Username",
+        "masterUrl": "Server list URL",
+        "updateUrl": "Client download URL",
+        "updatePassword": "Update password (optional)"
+    },
+    "about": {
+        "built_by": "Driven by Rust + Tauri + Vue 3",
+        "features": "A simple, fast and good-looking multiplayer launcher"
     }
 }

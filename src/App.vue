@@ -28,10 +28,6 @@ const tabs = [
         text: t('tabs.about'),
         path: '/about',
     },
-    {
-        text: 'Debug',
-        path: '/debug',
-    },
 ];
 const active = ref<number>(0);
 </script>

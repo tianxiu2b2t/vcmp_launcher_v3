@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import { Config, Server, ServerInfo } from './types';
+import { Config, InstalledVersion, Server, ServerInfo, VersionStatus } from './types';
 
 // export async function greet(name: string) {
 //     return await invoke("greet", { name: name })
@@ -53,11 +53,23 @@ export async function pingServer(
     return await invoke('ping_server', { server, millis: millis || 10000 });
 }
 
-export async function downloadResource(
+export async function pickGameExe(): Promise<string | null> {
+    return await invoke('pick_game_exe');
+}
+
+export async function listVersions(): Promise<VersionStatus[]> {
+    return await invoke('list_versions');
+}
+
+export async function listInstalledVersions(): Promise<InstalledVersion[]> {
+    return await invoke('list_installed_versions');
+}
+
+export async function downloadVersion(
     version: string,
     echoId: string,
-): Promise<string> {
-    return await invoke('download_resource', { version, echoId });
+): Promise<InstalledVersion> {
+    return await invoke('download_version', { version, echoId });
 }
 
 export async function getRandomObjectId(): Promise<string> {

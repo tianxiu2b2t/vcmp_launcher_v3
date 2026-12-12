@@ -38,6 +38,20 @@ export interface Duration {
     nanos: number;
 }
 
+export interface VersionStatus {
+    version: string;
+    build_id: string;
+    xp_compatible: boolean;
+    installed: boolean;
+    installed_build: string | null;
+}
+
+export interface InstalledVersion {
+    version: string;
+    build_id: string;
+    path: string;
+}
+
 export interface WindowSize {
     width: number;
     height: number;
