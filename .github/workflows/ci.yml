@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  frontend:
+    name: Frontend (typecheck + build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.8.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check and build
+        run: pnpm build
+
+  linux-rust:
+    name: Rust tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Test launcher_core
+        run: cargo test -p launcher_core --locked
+
+      - name: Check vcmp_core (host)
+        run: cargo check -p vcmp_core --locked
+
+  windows:
+    name: Windows build (i686 injector + Tauri)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.8.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: i686-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      # reqwest 默认的 rustls 后端（aws-lc-sys）在 Windows 上需要 NASM。
+      - uses: ilammy/setup-nasm@v1
+
+      - name: Build vcmp_core (i686)
+        run: cargo build -p vcmp_core --release --target i686-pc-windows-msvc --locked
+
+      - name: Stage vcmp_core for embedding
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build | Out-Null
+          Copy-Item target/i686-pc-windows-msvc/release/vcmp_core.exe build/vcmp_core.exe
+
+      - name: Test launcher_core
+        run: cargo test -p launcher_core --locked
+
+      - name: Build Tauri app (no bundle)
+        run: pnpm tauri build --no-bundle
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vcmp-launcher-windows
+          path: |
+            target/release/vcmp_launcher.exe
+            build/vcmp_core.exe
+          if-no-files-found: error
