@@ -310,12 +310,12 @@ sha256 = ""          # 空 = 用内置期望值
 |---|---|
 | 代码导入 | ✅ v2 `299ad43` 已进入 v3，git 历史保留 |
 | M1 下载层 | ✅ 多源（静态 GET → 镜像回退 → txit POST 兜底）、静态 build 表、错误汇总、原子解包；✅ 端到端：经代理 20s 装出 `0.4.7.1` + `vcmp-game.dll`；⏳ 断点续传 / 页面解析 / SHA-256 未做（DL-06/08） |
-| M4 第一刀 | ✅ 版本管理（安装/重装/选择）、服务器 Join + 密码框、Browse、设置分组、能力徽标；⏳ 收藏 / 历史 / Add Server 未做 |
+| M4 原版界面 | ✅ 收藏 / 互联网 / 官方 / 历史四个标签、可排序服务器表、玩家面板、底部信息栏、设置里的客户端版本与目录选择、添加服务器；✅ 服务器逐条加载（先回先显示） |
 | 启动错误 | ✅ 启动失败不再返回 pid 0，stderr/退出码进入错误（INJ-03） |
 | nightly → stable | ✅ 移除 `feature(junction_point)`，`link.rs` 改用 `mklink /J`（失败退化为真实目录） |
 | 测试 | ✅ `cargo +stable test -p launcher_core --locked`：**10 passed**（build 表 4 + 下载/安装 2 + 配置 3 + 未知版本 1） |
 | 前端构建 | ✅ `npm run build`（`vue-tsc --noEmit && vite build`，78 modules）；pnpm 在本沙箱因只读 store 不可用，改用 npm + 复制 v2 `node_modules` |
-| Windows/i686 | ⏳ 本机无法验证，需 Windows 侧 `cargo check --target i686-pc-windows-msvc`；`mklink` / 文件对话框 / 注入分支需真机 |
+| Windows/i686 | ✅ 云电脑（Win10 LTSC）实测：i686 注入器构建、Tauri 构建、VC:MP 进服（`183.234.156.54:8189`，玩家 `tianxiu_test`）；mklink / 文件对话框已随启动器运行 |
 
 ### 6.2 本轮交付（M1 + M4 第一刀）
 

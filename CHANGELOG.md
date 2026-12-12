@@ -3,7 +3,29 @@
 > 记录本仓库的实际改动，**精确到时间（时区 UTC，括号内为 UTC+8）**。
 > 格式：`## [YYYY-MM-DD HH:MM UTC (HH:MM UTC+8)] 标题`，下面按「新增 / 修改 / 验证 / 备注」列出具体内容。
 
-## [2026-12-12 15:04 UTC (2026-12-12 23:04 UTC+8)] 下载超时修正 + 0.4.7.1 端到端安装验证
+## [2026-12-12 16:30 UTC (2026-12-13 00:30 UTC+8)] 按原版浏览器重做界面：收藏/官方/历史、玩家面板、逐条加载与排序
+
+### 新增
+- `components/Launcher.vue`：原版 VB 浏览器布局（收藏 / 互联网 / 官方 / 历史、服务器表、右侧玩家面板、底部 Server Info）。
+- `components/SettingsModal.vue` + `VersionList.vue`：设置对话框内嵌客户端版本管理（安装/重装/选择）。
+- `components/AddServerModal.vue`：Add Server（host:port）写入收藏。
+- Tauri：`list_favourites` / `add_favourite` / `remove_favourite` / `list_history`；`launch` 成功后写 history。
+- 表头可点击排序（名称/延迟/玩家/版本/模式，再点切换升降序），默认按“出现顺序”。
+
+### 修改
+- 服务器列表改为**逐条 ping、先回先显示**，状态栏显示 `加载中 — 已出现/总数`。
+- 删除未使用的路由、页面与组件（Home/Internet/Settings/About/Debug、Switchbar、InputEdit、ServerList 等），启动壳直接渲染 Launcher。
+- `constant.rs`：发布版 ROOT 改为 **exe 所在目录**，避免从快捷方式/计划任务启动时 appdata 落到 System32。
+
+### 验证
+- ✅ 云电脑 Windows 10 LTSC：Tauri release 构建成功；启动器界面正常渲染。
+- ✅ 通过启动器链路进入 `183.234.156.54:8189`（Cops vs Criminal），服务端玩家列表显示 `tianxiu_test`。
+- ✅ `npm run build`（61 modules）通过；Linux CI 与前端 CI 通过。
+- ⚠️ 收藏/历史仅验证了“能编译/界面可开”，按钮点击后的运行时行为待用户点一下确认。
+
+### 备注
+- Windows 本地构建需 `CARGO_BUILD_JOBS=4` 且 `CARGO_PROFILE_RELEASE_LTO=false`（16GB 机器 LTO 会 OOM）。
+- 原版界面不带客户端管理，客户端版本放在 Settings 里；首次使用先安装 0.4.7.1。## [2026-12-12 15:04 UTC (2026-12-12 23:04 UTC+8)] 下载超时修正 + 0.4.7.1 端到端安装验证
 
 ### 问题
 - 直连 u04.thijn.ovh 只有 ~14 KB/s；`build66B660F1.7z` 是 4.0 MB，完整下载约 5 分钟，
