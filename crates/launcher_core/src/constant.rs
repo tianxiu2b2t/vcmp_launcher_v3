@@ -36,34 +36,31 @@ static_urls!(MIRROR_UPDATE_URLS: [
     "https://vcmp.txit.top"
 ]);
 
+/// 所有数据都放在 `.vcmp/` 下（exe 同目录）：
+/// `.vcmp/config.toml`、`.vcmp/versions/`、`.vcmp/game_data/`、`.vcmp/appdata.db`、`.vcmp/logs/`。
 pub static ROOT: LazyLock<PathBuf> = LazyLock::new(|| {
     #[cfg(debug_assertions)]
     {
-        let root = PathBuf::from(Path::new("../../runner"));
-        // mkdir if not exists
-        if !root.exists() {
-            std::fs::create_dir_all(&root).unwrap();
-        }
+        let root = PathBuf::from(Path::new("../../runner/.vcmp"));
+        std::fs::create_dir_all(&root).unwrap();
         root
     }
 
     #[cfg(not(debug_assertions))]
     {
-        // 发布版以 exe 所在目录为根：从快捷方式/计划任务启动时 CWD 不一定是
-        // 安装目录，用相对路径会把 config.toml / appdata 放到 System32（CFG-03）。
-        std::env::current_exe()
+        // 发布版以 exe 所在目录为基准：从快捷方式/计划任务启动时 CWD 不一定是
+        // 安装目录，用相对路径会把配置放到 System32（CFG-03）。
+        let base = std::env::current_exe()
             .ok()
             .and_then(|path| path.parent().map(|dir| dir.to_path_buf()))
-            .unwrap_or_else(|| PathBuf::from("."))
+            .unwrap_or_else(|| PathBuf::from("."));
+        let root = base.join(".vcmp");
+        std::fs::create_dir_all(&root).unwrap();
+        root
     }
 });
-pub static APPDATA_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
-    let path = ROOT.join("./appdata");
-    if !path.exists() {
-        std::fs::create_dir_all(&path).unwrap();
-    }
-    path
-});
+/// `.vcmp` 本身就是数据根，不再套一层 `appdata/`。
+pub static APPDATA_DIR: LazyLock<PathBuf> = LazyLock::new(|| ROOT.to_path_buf());
 pub static CONFIG_PATH: LazyLock<PathBuf> = LazyLock::new(|| ROOT.join("./config.toml"));
 pub static VCMP_CORE_PATH: LazyLock<PathBuf> = LazyLock::new(|| {
     let path = ROOT.join("libs");

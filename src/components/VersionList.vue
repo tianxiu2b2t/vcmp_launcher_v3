@@ -201,3 +201,49 @@ tr.selected {
     font-size: 12px;
 }
 </style>
+
+<style scoped>
+.version-list {
+    border: none;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--main-color) 4%, var(--bg-color));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color) 8%, transparent);
+    padding: 8px;
+}
+.head h3 {
+    font-size: 12px;
+    opacity: 0.8;
+}
+table {
+    font-size: 12px;
+}
+th {
+    background: transparent;
+    color: var(--color);
+    opacity: 0.55;
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    border-bottom: 1px solid color-mix(in srgb, var(--color) 10%, transparent);
+}
+td {
+    border-bottom: 1px solid color-mix(in srgb, var(--color) 7%, transparent);
+    padding: 6px 4px;
+}
+tr.selected {
+    background: color-mix(in srgb, var(--main-color) 16%, transparent);
+}
+.small {
+    border: 1px solid var(--alpha-main-color);
+    border-radius: 7px;
+    background: transparent;
+    color: var(--color);
+    padding: 3px 10px;
+    font-size: 12px;
+    cursor: pointer;
+}
+.hint {
+    opacity: 0.55;
+}
+</style>
+

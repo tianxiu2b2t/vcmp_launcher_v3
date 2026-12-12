@@ -125,3 +125,58 @@ async function browse() {
     font-size: 12px;
 }
 </style>
+
+<style scoped>
+.overlay {
+    background: rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(2px);
+}
+.dialog {
+    background: color-mix(in srgb, var(--main-color) 4%, var(--bg-color));
+    color: var(--color);
+    border: none;
+    border-radius: 16px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.4);
+    padding: 18px;
+}
+.dialog-head h2,
+h2 {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+.row input {
+    border: 1px solid var(--alpha-main-color);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--color);
+    padding: 7px 9px;
+    font-size: 13px;
+}
+.row input:focus {
+    outline: none;
+    border-color: var(--main-color);
+}
+.small {
+    border: 1px solid var(--alpha-main-color);
+    border-radius: 7px;
+    background: transparent;
+    color: var(--color);
+    padding: 5px 10px;
+    font-size: 12px;
+    cursor: pointer;
+}
+.primary {
+    background: var(--main-color);
+    color: #0b2b2a;
+    border: none;
+    border-radius: 8px;
+    padding: 7px 18px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.row span {
+    opacity: 0.75;
+}
+</style>
+

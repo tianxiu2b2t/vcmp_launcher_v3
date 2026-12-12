@@ -10,8 +10,16 @@ import Progressbar from './components/Progressbar.vue';
 
 <style>
 :root {
-    --main-color: #0a64c8;
-    --alpha-main-color: rgba(10, 100, 200, 0.35);
+    --bg-color: #f5f5f5;
+    --main-color: #0fc6c2;
+    --alpha-main-color: rgba(15, 198, 194, 0.35);
+    --color: rgba(0, 0, 0, 0.72);
+}
+:root.dark {
+    --bg-color: #1f1f1f;
+    --main-color: #f4d1b4;
+    --alpha-main-color: rgba(244, 209, 180, 0.35);
+    --color: rgba(255, 255, 255, 0.8);
 }
 html,
 body,
@@ -20,8 +28,10 @@ body,
 }
 body {
     margin: 0;
-    background: #f0f0f0;
-    font-family: Tahoma, 'Segoe UI', sans-serif;
-    font-size: 12px;
+    background: var(--bg-color);
+    color: var(--color);
+    font-family: 'HarmonyOS Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
 }
 </style>

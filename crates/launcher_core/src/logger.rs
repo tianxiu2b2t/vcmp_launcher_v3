@@ -26,7 +26,8 @@ impl Default for LoggerConfig {
             level: Level::INFO,
             file_log: false,
             filename_suffix: "".to_string(),
-            logs_dir: "./logs".to_string(),
+            // 跟 config/db 一起放在 exe 同目录的 .vcmp/logs 下。
+            logs_dir: crate::constant::ROOT.join("logs").to_string_lossy().to_string(),
         }
     }
 }

@@ -593,3 +593,175 @@ table.servers {
     margin-right: 2px;
 }
 </style>
+
+<style scoped>
+.launcher {
+    background: var(--bg-color);
+    color: var(--color);
+    font-family: 'HarmonyOS Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 13px;
+}
+.titlebar {
+    padding: 10px 16px;
+    border-bottom: none;
+    gap: 10px;
+    background: transparent;
+}
+.brand {
+    font-size: 15px;
+    font-weight: 600;
+    margin-right: 8px;
+    padding: 0;
+    letter-spacing: 0.01em;
+}
+.tabs {
+    background: color-mix(in srgb, var(--main-color) 10%, transparent);
+    padding: 3px;
+    border-radius: 999px;
+    gap: 2px;
+}
+.tab {
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color);
+    padding: 6px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.tab.active {
+    background: var(--main-color);
+    color: #0b2b2a;
+    font-weight: 600;
+    top: 0;
+}
+.client {
+    opacity: 0.65;
+    margin-right: 4px;
+    font-size: 12px;
+}
+.tool {
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--alpha-main-color);
+    background: transparent;
+    color: var(--color);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+.tool:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--main-color) 10%, transparent);
+}
+.body {
+    padding: 0 16px 8px;
+    gap: 12px;
+}
+.table-wrap {
+    border: none;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--main-color) 4%, var(--bg-color));
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.07);
+}
+.servers th {
+    position: sticky;
+    top: 0;
+    background: color-mix(in srgb, var(--main-color) 7%, var(--bg-color));
+    border: none;
+    color: var(--color);
+    opacity: 0.55;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 10px 12px;
+}
+.servers td {
+    border-bottom: 1px solid color-mix(in srgb, var(--color) 8%, transparent);
+    padding: 9px 12px;
+    font-size: 13px;
+}
+.servers tbody tr:hover {
+    background: color-mix(in srgb, var(--main-color) 7%, transparent);
+}
+.servers tbody tr.selected {
+    background: color-mix(in srgb, var(--main-color) 18%, transparent);
+    color: var(--color);
+}
+.col-mode {
+    width: 200px;
+}
+.players {
+    width: 220px;
+    flex: 0 0 220px;
+    border: none;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--main-color) 4%, var(--bg-color));
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.07);
+}
+.players-head {
+    border-bottom: 1px solid color-mix(in srgb, var(--color) 10%, transparent);
+    background: transparent;
+    padding: 10px 12px;
+    font-size: 12px;
+    opacity: 0.8;
+}
+.player-list {
+    padding: 8px 12px;
+    font-size: 13px;
+}
+.info-bar {
+    margin: 0 16px 16px;
+    border: none;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--main-color) 4%, var(--bg-color));
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.07);
+    padding: 10px 14px;
+}
+.info {
+    gap: 14px;
+    font-size: 12px;
+}
+.info strong {
+    font-size: 13px;
+}
+.star {
+    width: 34px;
+    border: 1px solid var(--alpha-main-color);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--main-color);
+    font-size: 15px;
+    cursor: pointer;
+}
+.join {
+    min-width: 96px;
+    padding: 8px 18px;
+    border: none;
+    border-radius: 9px;
+    background: var(--main-color);
+    color: #0b2b2a;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--main-color) 35%, transparent);
+}
+.join:disabled {
+    opacity: 0.4;
+    box-shadow: none;
+    cursor: default;
+}
+.statusbar {
+    background: transparent;
+    border: none;
+    padding: 0 18px 4px;
+    font-size: 11px;
+    opacity: 0.55;
+    letter-spacing: 0.02em;
+}
+.state {
+    opacity: 0.7;
+    font-size: 12px;
+}
+</style>
+

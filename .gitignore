@@ -34,3 +34,4 @@ screenshots
 .pnpm-store
 appdata
 .tmp
+.vcmp
