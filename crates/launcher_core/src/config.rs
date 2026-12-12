@@ -15,6 +15,9 @@ pub struct InternetConfig {
     update_url: Option<String>,
     #[serde(skip_serializing_if = "is_empty")]
     pub password: Option<String>,
+    /// 可选 HTTP/SOCKS 代理，例如 `http://127.0.0.1:7890`。
+    #[serde(skip_serializing_if = "is_empty")]
+    pub proxy: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -32,6 +35,7 @@ impl Default for InternetConfig {
             // 默认走实测可用的静态镜像；txit.top 已 404，只保留为可选加速源（DL-02/Q5）。
             update_url: Some(UPDATE_URLS[1].clone().to_string()),
             password: None,
+            proxy: None,
         }
     }
 }
@@ -68,6 +72,26 @@ impl InternetConfig {
             })
             // 注意：这里必须回退到 update 镜像；v2 曾误用 MIRROR_MASTER_URLS（DL-01）。
             .unwrap_or_else(|| MIRROR_UPDATE_URLS[0].clone())
+    }
+
+    /// 读取代理设置；没有 scheme 时按 http:// 处理。
+    pub fn get_proxy(&self) -> Option<url::Url> {
+        let raw = self.proxy.as_ref()?.trim();
+        if raw.is_empty() {
+            return None;
+        }
+        let candidate = if raw.contains("://") {
+            raw.to_string()
+        } else {
+            format!("http://{raw}")
+        };
+        match url::Url::parse(&candidate) {
+            Ok(url) => Some(url),
+            Err(error) => {
+                event!(Level::WARN, "invalid proxy '{raw}': {error}");
+                None
+            }
+        }
     }
 }
 
@@ -139,6 +163,7 @@ mod tests {
             master_url: None,
             update_url: invalid(),
             password: None,
+            proxy: None,
         };
         assert_eq!(config.get_update_url(), MIRROR_UPDATE_URLS[0].clone());
     }
@@ -149,6 +174,7 @@ mod tests {
             master_url: invalid(),
             update_url: None,
             password: None,
+            proxy: None,
         };
         assert_eq!(config.get_master_url(), MIRROR_MASTER_URLS[0].clone());
     }
@@ -159,7 +185,22 @@ mod tests {
             master_url: None,
             update_url: Some("http://u04.thijn.ovh".to_string()),
             password: None,
+            proxy: None,
         };
         assert_eq!(config.get_update_url().as_str(), "http://u04.thijn.ovh/");
+    }
+
+    #[test]
+    fn proxy_defaults_to_http_scheme() {
+        let config = InternetConfig {
+            master_url: None,
+            update_url: None,
+            password: None,
+            proxy: Some("127.0.0.1:7890".to_string()),
+        };
+        assert_eq!(
+            config.get_proxy().unwrap().as_str(),
+            "http://127.0.0.1:7890/"
+        );
     }
 }

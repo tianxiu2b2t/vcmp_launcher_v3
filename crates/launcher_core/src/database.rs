@@ -46,7 +46,7 @@ impl Database {
     // check exists
     pub async fn check_favourite_exists(&self, server: &Server) -> bool {
         sqlx::query("SELECT COUNT(1) FROM servers WHERE address = ? AND port = ?")
-            .bind(server.ip.to_string())
+            .bind(server.ip.clone())
             .bind(server.port)
             .fetch_one(&self.pool)
             .await
@@ -59,7 +59,7 @@ impl Database {
             return;
         }
         sqlx::query("INSERT INTO servers (address, port) VALUES (?, ?)")
-            .bind(server.ip.to_string())
+            .bind(server.ip.clone())
             .bind(server.port)
             .execute(&self.pool)
             .await.unwrap();
@@ -71,7 +71,7 @@ impl Database {
             return;
         }
         sqlx::query("INSERT INTO servers (address, port, password) VALUES (?, ?, ?)")
-            .bind(server.ip.to_string())
+            .bind(server.ip.clone())
             .bind(server.port)
             .bind(password.into())
             .execute(&self.pool)
@@ -80,7 +80,7 @@ impl Database {
 
     pub async fn remove_favourite(&self, server: &Server) -> bool {
         let res = sqlx::query("DELETE FROM servers WHERE address = ? AND port = ?")
-            .bind(server.ip.to_string())
+            .bind(server.ip.clone())
             .bind(server.port)
             .execute(&self.pool)
             .await;
@@ -94,7 +94,7 @@ impl Database {
     pub async fn set_password(&self, server: &Server, password: impl Into<String>) -> bool {
         let res = sqlx::query("UPDATE servers SET password = ? WHERE address = ? AND port = ?")
             .bind(password.into())
-            .bind(server.ip.to_string())
+            .bind(server.ip.clone())
             .bind(server.port)
             .execute(&self.pool)
             .await;
@@ -107,7 +107,7 @@ impl Database {
     // insert history logs
     pub async fn insert_history(&self, server: &Server, version: &str) {
         sqlx::query("INSERT INTO history_servers (address, port, version, timestamp) VALUES (?, ?, ?, ?)")
-            .bind(server.ip.to_string())
+            .bind(server.ip.clone())
             .bind(server.port)
             .bind(version)
             .bind(chrono::Utc::now().timestamp())

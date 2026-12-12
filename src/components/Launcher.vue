@@ -387,7 +387,7 @@ function onAdded() {
 async function startDrag(event: MouseEvent) {
     if (isMock) return;
     const target = event.target as HTMLElement | null;
-    if (target && target.closest('button, input, a, .tabs, .window-controls')) {
+    if (target && target.closest('button, input, a, .window-controls')) {
         return;
     }
     await getCurrentWindow().startDragging();
@@ -889,6 +889,20 @@ table.servers {
 .win-btn.close:hover {
     background: #e5484d;
     color: #fff;
+}
+</style>
+
+
+<style scoped>
+.titlebar {
+    min-height: 50px;
+    padding: 10px 16px;
+}
+.tab {
+    min-height: 30px;
+}
+.spacer {
+    min-height: 30px;
 }
 </style>
 

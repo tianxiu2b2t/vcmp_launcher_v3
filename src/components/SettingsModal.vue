@@ -33,6 +33,15 @@
                     <span>{{ $t('settings.updatePassword') }}</span>
                     <input v-model="config.internet.password" type="password" />
                 </label>
+
+                <label class="row">
+                    <span>{{ $t('settings.proxy') }}</span>
+                    <input
+                        v-model="config.internet.proxy"
+                        type="text"
+                        placeholder="http://127.0.0.1:7890"
+                    />
+                </label>
             </div>
 
             <VersionList />

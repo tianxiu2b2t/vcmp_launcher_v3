@@ -55,14 +55,18 @@ impl TryFrom<(Server, Vec<u8>, Vec<u8>, Duration)> for ServerInfo {
 }
 
 async fn inner_get_server_info(server: &Server) -> Result<ServerInfo> {
-    // udp socket
-    let ip = match server.ip {
+    // 支持 IP 和主机名：先解析出 IPv4，再按原版协议组包。
+    let addr = tokio::net::lookup_host((server.ip.as_str(), server.port))
+        .await?
+        .find(|addr| addr.is_ipv4())
+        .ok_or_else(|| anyhow!("no IPv4 address for {}", server.ip))?;
+    let ip = match addr.ip() {
         IpAddr::V4(ip) => ip,
         IpAddr::V6(_) => return Err(anyhow!("IPv6 not supported")),
     };
 
     let conn = tokio::net::UdpSocket::bind("0.0.0.0:0").await?;
-    conn.connect((server.ip, server.port)).await?;
+    conn.connect(addr).await?;
 
     let mut origin_packet = b"VCMP".to_vec();
     origin_packet.extend(ip.to_bits().to_be_bytes());

@@ -5,7 +5,7 @@ use futures_util::FutureExt;
 use tokio::time::timeout;
 
 use crate::{
-    constant::CLIENT,
+    client::http_client,
     models::{InternetServerResponse, Server},
 };
 
@@ -51,7 +51,7 @@ pub async fn fetch_internet_servers() -> Result<Vec<Server>> {
 }
 
 async fn inner_fetch_internet(url: url::Url) -> Result<Vec<Server>> {
-    let response = CLIENT.get(url).send().await?;
+    let response = http_client().get(url).send().await?;
     // 镜像站异常时经常返回 HTML/空响应，这里给一个比 serde 报错更可读的信息
     let status = response.status();
     let body = response.text().await?;

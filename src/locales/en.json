@@ -103,7 +103,8 @@
         "username": "Username",
         "masterUrl": "Server list URL",
         "updateUrl": "Client download URL",
-        "updatePassword": "Update password"
+        "updatePassword": "Update password",
+        "proxy": "HTTP proxy (optional)"
     },
     "about": {
         "built_by": "Driven by Rust + Tauri + Vue 3",

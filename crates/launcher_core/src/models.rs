@@ -1,4 +1,4 @@
-use std::{net::IpAddr, time::Duration};
+use std::time::Duration;
 
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
@@ -13,7 +13,8 @@ pub struct InternetServerResponse {
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Server {
-    pub ip: IpAddr,
+    /// 可以是 IPv4，也可以是 DNS 主机名（如 b.atxa.top）。
+    pub ip: String,
     pub port: u16,
     #[serde(default = "serde_false", rename = "is_official")]
     pub official: bool,
@@ -67,7 +68,10 @@ impl TryFrom<RawServerFromDatabase> for ServerFromDatabase {
     type Error = String;
 
     fn try_from(value: RawServerFromDatabase) -> Result<Self, Self::Error> {
-        let address = value.address.parse().map_err(|_| "Invalid address")?;
+        let address = value.address.trim().to_string();
+        if address.is_empty() {
+            return Err("Invalid address".to_string());
+        }
         Ok(ServerFromDatabase {
             server: Server {
                 ip: address,
@@ -98,7 +102,10 @@ impl TryFrom<RawHistoryServerFromDatabase> for HistoryServerFromDatabase {
     type Error = String;
 
     fn try_from(value: RawHistoryServerFromDatabase) -> Result<Self, Self::Error> {
-        let address = value.address.parse().map_err(|_| "Invalid address")?;
+        let address = value.address.trim().to_string();
+        if address.is_empty() {
+            return Err("Invalid address".to_string());
+        }
         Ok(HistoryServerFromDatabase {
             server: Server {
                 ip: address,

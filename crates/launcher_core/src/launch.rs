@@ -15,6 +15,21 @@ pub fn init() {
     unpack();
 }
 
+fn resolve_ipv4(host: &str, port: u16) -> anyhow::Result<std::net::Ipv4Addr> {
+    use std::net::{IpAddr, ToSocketAddrs};
+
+    if let Ok(ip) = host.parse::<std::net::Ipv4Addr>() {
+        return Ok(ip);
+    }
+    (host, port)
+        .to_socket_addrs()?
+        .find_map(|addr| match addr.ip() {
+            IpAddr::V4(ip) => Some(ip),
+            IpAddr::V6(_) => None,
+        })
+        .ok_or_else(|| anyhow::anyhow!("no IPv4 address for {host}"))
+}
+
 pub fn launch(server: Server, version: impl Into<String>, password: Option<String>) -> anyhow::Result<u32> {
     let version = version.into();
     let config = get_config();
@@ -43,6 +58,9 @@ pub fn launch(server: Server, version: impl Into<String>, password: Option<Strin
     // write ../../
     std::fs::write(appdata_file, "\x00../../")?;
 
+    // vcmp_core 只接收 IPv4，所以主机名先在这里解析。
+    let ip = resolve_ipv4(&server.ip, server.port)?;
+
     // std
     let args = vec![
         "--gta-exe".to_string(),
@@ -52,7 +70,7 @@ pub fn launch(server: Server, version: impl Into<String>, password: Option<Strin
         "--username".to_string(),
         username.to_string(),
         "--ip".to_string(),
-        server.ip.to_string(),
+        ip.to_string(),
         "--port".to_string(),
         server.port.to_string(),
     ];

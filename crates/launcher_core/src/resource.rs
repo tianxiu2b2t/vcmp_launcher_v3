@@ -20,7 +20,8 @@ use sevenz_rust2::{ArchiveReader, Password};
 use crate::{
     builds::{self, BuildInfo, InstalledVersion},
     config::get_config,
-    constant::{CLIENT, UPDATE_URLS, VERSIONS},
+    client::http_client,
+    constant::{UPDATE_URLS, VERSIONS},
     utils::{ProgressBar, ProgressbarBase},
 };
 
@@ -132,7 +133,7 @@ async fn read_response(
 }
 
 async fn try_get(url: &url::Url, progressbar: &mut dyn ProgressbarBase) -> Result<Vec<u8>, DownloadError> {
-    let response = CLIENT
+    let response = http_client()
         .get(url.clone())
         .timeout(DOWNLOAD_TIMEOUT)
         .send()
@@ -159,7 +160,7 @@ async fn try_mirror_post(
         "password": get_config().internet.password.unwrap_or_default(),
     });
 
-    let response = CLIENT
+    let response = http_client()
         .post(url.clone())
         .timeout(DOWNLOAD_TIMEOUT)
         .multipart(reqwest::multipart::Form::new().text("json", payload.to_string()))

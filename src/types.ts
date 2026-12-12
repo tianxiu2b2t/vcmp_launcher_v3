@@ -7,6 +7,7 @@ export interface InternetConfig {
     master_url?: string;
     update_url?: string;
     password?: string;
+    proxy?: string;
 }
 
 export interface Config {
