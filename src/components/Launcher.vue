@@ -1,6 +1,6 @@
 <template>
     <div class="launcher">
-        <header class="titlebar" data-tauri-drag-region>
+        <header class="titlebar" data-tauri-drag-region @mousedown="startDrag">
             <span class="brand" data-tauri-drag-region>{{ $t('common.application_name') }}</span>
             <nav class="tabs">
                 <button
@@ -382,6 +382,15 @@ function join() {
 function onAdded() {
     tab.value = 'favourites';
     loadFavourites();
+}
+
+async function startDrag(event: MouseEvent) {
+    if (isMock) return;
+    const target = event.target as HTMLElement | null;
+    if (target && target.closest('button, input, a, .tabs, .window-controls')) {
+        return;
+    }
+    await getCurrentWindow().startDragging();
 }
 
 function minimize() {
