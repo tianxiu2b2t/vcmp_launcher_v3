@@ -1,0 +1,78 @@
+name: Nightly
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "nightly-*"
+
+concurrency:
+  group: nightly
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  windows-nightly:
+    name: Windows nightly build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.8.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: i686-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - uses: ilammy/setup-nasm@v1
+
+      - name: Build vcmp_core (i686)
+        run: cargo build -p vcmp_core --release --target i686-pc-windows-msvc --locked
+
+      - name: Stage vcmp_core for embedding
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build | Out-Null
+          Copy-Item target/i686-pc-windows-msvc/release/vcmp_core.exe build/vcmp_core.exe
+
+      - name: Test launcher_core
+        run: cargo test -p launcher_core --locked
+
+      - name: Build Tauri app (no bundle)
+        run: pnpm tauri build --no-bundle
+
+      - name: Publish nightly release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: nightly
+          name: Nightly build
+          prerelease: true
+          make_latest: false
+          body: |
+            Automated nightly build from `${{ github.sha }}`.
+
+            - `vcmp_launcher.exe`: launcher (embeds vcmp_core and the frontend)
+            - `vcmp_core.exe`: standalone i686 injector
+          files: |
+            target/release/vcmp_launcher.exe
+            build/vcmp_core.exe
