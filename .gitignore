@@ -32,3 +32,4 @@ screenshots
 # 临时 CARGO_HOME（registry 只读时的本地副本）
 .cargo-home
 .pnpm-store
+appdata

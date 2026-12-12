@@ -25,7 +25,10 @@ use crate::{
 };
 
 /// 单次请求（含读 body）的总超时；连接超时另有 `CLIENT` 上的 5s。
-const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(120);
+///
+/// 实测 u04.thijn.ovh 只有 ~14 KB/s，`build66B660F1.7z` 是 4.0 MB，完整下载约 5 分钟；
+/// 120s 会在中途掐断（"error decoding response body"）。这里给足 15 分钟，取消/断点见 DL-06。
+const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 
 #[derive(Debug)]
 pub enum DownloadError {
@@ -183,23 +186,30 @@ pub async fn download_archive(
     for url in archive_candidates(info) {
         match try_get(&url, &mut *progressbar).await {
             Ok(data) => return Ok(data),
+            Err(err) => {
+                tracing::warn!(%url, error = %err, "download source failed");
+                details.push(err.to_string());
+            }
+        }
+    }
+
+    // 静态镜像都失败后再试 txit 的私有协议；对 u04 这类静态镜像发 POST 只会拿到空 200，
+    // 所以只在「配置的不是内置静态镜像」时才尝试。
+    let base = get_config().internet.get_update_url();
+    let is_static_mirror = UPDATE_URLS
+        .iter()
+        .any(|known| known.host_str() == base.host_str());
+    if !is_static_mirror {
+        match try_mirror_post(&base, version, &mut *progressbar).await {
+            Ok(data) => return Ok(data),
             Err(err) => details.push(err.to_string()),
         }
     }
 
-    // 静态镜像都失败后再试 txit 的私有协议（如果用户把 update_url 指向了别的镜像，
-    // 这里失败也只是多一条记录）。
-    let base = get_config().internet.get_update_url();
-    match try_mirror_post(&base, version, &mut *progressbar).await {
-        Ok(data) => Ok(data),
-        Err(err) => {
-            details.push(err.to_string());
-            Err(DownloadError::NoSource {
-                version: version.to_string(),
-                details,
-            })
-        }
-    }
+    Err(DownloadError::NoSource {
+        version: version.to_string(),
+        details,
+    })
 }
 
 /// 从 7z 包根读取 `version.txt`（u04 上内容是 build id）。
@@ -336,6 +346,24 @@ mod tests {
             .iter()
             .any(|url| url.as_str() == "http://u04.thijn.ovh/files/build66B660F1.7z"));
         assert!(urls.iter().any(|url| url.as_str().contains("u04.vc-mp.org")));
+    }
+
+    /// 真正下载 0.4.7.1 并安装到 `runner/appdata`，验证镜像、7z、原子替换整条链路。
+    /// 默认忽略；手动跑：`cargo test -p launcher_core -- --ignored e2e_download_and_install`。
+    #[test]
+    #[ignore = "hits the network"]
+    fn e2e_download_and_install() {
+        crate::config::init_config();
+        let runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
+        let data = runtime
+            .block_on(download_archive("0.4.7.1", None))
+            .expect("download 0.4.7.1");
+        assert!(data.len() > 1024 * 1024, "archive too small: {} bytes", data.len());
+
+        let installed = install_archive("0.4.7.1", &data).expect("install 0.4.7.1");
+        assert_eq!(installed.build_id, "66B660F1");
+        let dll = std::path::Path::new(&installed.path).join("vcmp-game.dll");
+        assert!(dll.is_file(), "missing {}", dll.display());
     }
 
     #[test]
