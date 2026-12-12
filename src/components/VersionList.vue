@@ -2,7 +2,11 @@
     <section class="version-list">
         <header class="head">
             <h3>{{ $t('versions.listTitle') }}</h3>
-            <button class="small" :disabled="versionsLoading" @click="refreshVersions">
+            <span class="spacer"></span>
+            <button class="small" :disabled="busy || !missing.length" @click="downloadAll">
+                {{ $t('versions.downloadAll') }}
+            </button>
+            <button class="small" :disabled="busy || versionsLoading" @click="refreshVersions">
                 {{ versionsLoading ? $t('versions.loading') : $t('versions.refresh') }}
             </button>
         </header>
@@ -14,7 +18,6 @@
         <table>
             <thead>
                 <tr>
-                    <th></th>
                     <th>{{ $t('versions.version') }}</th>
                     <th>Build</th>
                     <th>{{ $t('versions.platform') }}</th>
@@ -23,19 +26,7 @@
                 </tr>
             </thead>
             <tbody>
-                <tr
-                    v-for="item in versions"
-                    :key="item.version"
-                    :class="{ selected: item.version === selectedVersion }"
-                >
-                    <td>
-                        <input
-                            v-model="selectedVersion"
-                            type="radio"
-                            :value="item.version"
-                            :disabled="!item.installed"
-                        />
-                    </td>
+                <tr v-for="item in versions" :key="item.version">
                     <td class="mono">{{ item.version }}</td>
                     <td class="mono">{{ item.build_id }}</td>
                     <td>
@@ -47,17 +38,17 @@
                         {{ item.installed ? $t('versions.installed') : $t('versions.notInstalled') }}
                     </td>
                     <td class="actions">
-                        <button class="small" :disabled="!!downloading" @click="install(item)">
-                            {{ item.installed ? $t('versions.reinstall') : $t('versions.install') }}
+                        <button class="small" :disabled="busy" @click="downloadOne(item)">
+                            {{ item.installed ? $t('versions.reinstall') : $t('versions.download') }}
                         </button>
                     </td>
                 </tr>
             </tbody>
         </table>
 
-        <div v-if="downloading" class="progress">
+        <div v-if="busy" class="progress">
             <span>{{ statusText }}</span>
-            <span class="mono">{{ Math.round(progressbar) }}%</span>
+            <span class="mono">{{ Math.round(percent) }}%</span>
         </div>
         <p v-if="downloadError" class="error">{{ downloadError }}</p>
         <p class="hint">{{ $t('versions.hint') }}</p>
@@ -67,26 +58,24 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import { listen } from '@tauri-apps/api/event';
 import { downloadVersion, errorMessage, getRandomObjectId } from '../bridge';
-import {
-    progressbar,
-    refreshVersions,
-    selectedVersion,
-    versions,
-    versionsError,
-    versionsLoading,
-} from '../constants';
+import { versions, versionsError, versionsLoading, refreshVersions } from '../constants';
 import type { VersionStatus } from '../types';
 
 const { t } = useI18n();
-const downloading = ref('');
-const downloadError = ref('');
-const downloadStatus = ref('');
-let unlisten: UnlistenFn | null = null;
 
-const statusText = computed(() => {
-    switch (downloadStatus.value) {
+const busy = ref(false);
+const statusText = ref('');
+const percent = ref(0);
+const downloadError = ref('');
+
+const missing = computed(() => versions.value.filter((item) => !item.installed));
+
+onMounted(refreshVersions);
+
+function statusLabel(status: string) {
+    switch (status) {
         case 'Downloading':
             return t('versions.downloading');
         case 'Unpacking':
@@ -94,113 +83,68 @@ const statusText = computed(() => {
         case 'Done':
             return t('versions.done');
         default:
-            return downloadStatus.value;
+            return status;
     }
-});
+}
 
-onMounted(refreshVersions);
-
-async function install(item: VersionStatus) {
-    if (downloading.value) return;
-    downloading.value = item.version;
-    downloadError.value = '';
-    downloadStatus.value = 'Downloading';
-    progressbar.value = 0;
-
+async function runDownload(version: string): Promise<void> {
     const echoId = await getRandomObjectId();
-    unlisten = await listen<{ status: string; progress: number }>(echoId, (event) => {
-        downloadStatus.value = event.payload.status;
-        progressbar.value = event.payload.progress ?? 0;
-    });
-
+    const unlisten = await listen<{ status: string; progress: number }>(
+        echoId,
+        (event) => {
+            statusText.value = statusLabel(event.payload.status);
+            percent.value = event.payload.progress ?? 0;
+        },
+    );
     try {
-        await downloadVersion(item.version, echoId);
-        downloadStatus.value = 'Done';
+        await downloadVersion(version, echoId);
+    } finally {
+        unlisten();
+    }
+}
+
+async function downloadOne(item: VersionStatus) {
+    if (busy.value) return;
+    busy.value = true;
+    downloadError.value = '';
+    percent.value = 0;
+    statusText.value = t('versions.downloading') + ' ' + item.version;
+    try {
+        await runDownload(item.version);
         await refreshVersions();
-        selectedVersion.value = item.version;
     } catch (error) {
-        downloadStatus.value = '';
         downloadError.value = errorMessage(error);
     } finally {
-        unlisten?.();
-        unlisten = null;
-        downloading.value = '';
-        progressbar.value = 0;
+        busy.value = false;
+        percent.value = 0;
+    }
+}
+
+async function downloadAll() {
+    if (busy.value || !missing.value.length) return;
+    busy.value = true;
+    downloadError.value = '';
+    const queue = [...missing.value];
+    try {
+        for (let index = 0; index < queue.length; index += 1) {
+            const item = queue[index];
+            statusText.value = t('versions.downloadingAll', {
+                current: index + 1,
+                total: queue.length,
+                version: item.version,
+            });
+            percent.value = 0;
+            await runDownload(item.version);
+        }
+        await refreshVersions();
+    } catch (error) {
+        downloadError.value = errorMessage(error);
+    } finally {
+        busy.value = false;
+        percent.value = 0;
     }
 }
 </script>
-
-<style scoped>
-.version-list {
-    border: 1px solid #a0a0a0;
-    background: #fff;
-    padding: 6px;
-}
-.head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 4px;
-}
-.head h3 {
-    margin: 0;
-    font-size: 12px;
-}
-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12px;
-}
-th,
-td {
-    text-align: left;
-    padding: 3px 4px;
-    border-bottom: 1px solid #e0e0e0;
-}
-th {
-    background: #ececec;
-    font-weight: normal;
-}
-tr.selected {
-    background: #cfe0ff;
-}
-.actions {
-    text-align: right;
-}
-.badge {
-    font-size: 11px;
-    padding: 0 4px;
-    border: 1px solid currentColor;
-}
-.badge.xp {
-    color: #1a7f37;
-}
-.badge.vista {
-    color: #666;
-}
-.small {
-    padding: 1px 8px;
-    font-size: 12px;
-}
-.mono {
-    font-family: Consolas, monospace;
-}
-.hint {
-    margin: 4px 0 0;
-    color: #666;
-    font-size: 11px;
-}
-.error {
-    color: #b00020;
-    font-size: 12px;
-}
-.progress {
-    display: flex;
-    justify-content: space-between;
-    padding-top: 4px;
-    font-size: 12px;
-}
-</style>
 
 <style scoped>
 .version-list {
@@ -210,14 +154,28 @@ tr.selected {
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color) 8%, transparent);
     padding: 8px;
 }
+.head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+}
 .head h3 {
+    margin: 0;
     font-size: 12px;
     opacity: 0.8;
 }
+.spacer {
+    flex: 1 1 auto;
+}
 table {
+    width: 100%;
+    border-collapse: collapse;
     font-size: 12px;
 }
 th {
+    text-align: left;
+    padding: 5px 4px;
     background: transparent;
     color: var(--color);
     opacity: 0.55;
@@ -227,11 +185,24 @@ th {
     border-bottom: 1px solid color-mix(in srgb, var(--color) 10%, transparent);
 }
 td {
-    border-bottom: 1px solid color-mix(in srgb, var(--color) 7%, transparent);
+    text-align: left;
     padding: 6px 4px;
+    border-bottom: 1px solid color-mix(in srgb, var(--color) 7%, transparent);
 }
-tr.selected {
-    background: color-mix(in srgb, var(--main-color) 16%, transparent);
+.actions {
+    text-align: right;
+}
+.badge {
+    font-size: 11px;
+    padding: 0 4px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+}
+.badge.xp {
+    color: #1a7f37;
+}
+.badge.vista {
+    color: #666;
 }
 .small {
     border: 1px solid var(--alpha-main-color);
@@ -242,8 +213,26 @@ tr.selected {
     font-size: 12px;
     cursor: pointer;
 }
+.small:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+.mono {
+    font-family: Consolas, monospace;
+}
 .hint {
+    margin: 6px 0 0;
     opacity: 0.55;
+    font-size: 11px;
+}
+.error {
+    color: #b00020;
+    font-size: 12px;
+}
+.progress {
+    display: flex;
+    justify-content: space-between;
+    padding-top: 6px;
+    font-size: 12px;
 }
 </style>
-

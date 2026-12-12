@@ -14,9 +14,7 @@
                 </button>
             </nav>
             <span class="spacer"></span>
-            <span class="client mono" :title="$t('settings.title')">
-                {{ $t('browser.client') }}: {{ selectedVersion || $t('browser.none') }}
-            </span>
+            <span class="client">{{ $t('browser.autoClient') }}</span>
             <button class="tool" @click="refresh">{{ $t('browser.refresh') }}</button>
             <button class="tool" @click="addOpen = true">{{ $t('browser.add') }}</button>
             <button class="tool" @click="settingsOpen = true">{{ $t('browser.settings') }}</button>
@@ -124,7 +122,6 @@
         <JoinDialog
             v-if="joinTarget"
             :server="joinTarget"
-            :version="selectedVersion"
             @close="joinTarget = null"
         />
         <SettingsModal v-if="settingsOpen" @close="settingsOpen = false" />
@@ -152,8 +149,6 @@ import {
     internetServersLoading,
     internetServersTotal,
     refreshInternetServers,
-    refreshVersions,
-    selectedVersion,
 } from '../constants';
 import type { ServerInfo } from '../types';
 import { toMillis } from '../utils';
@@ -278,7 +273,6 @@ watch(tab, (value) => {
 });
 
 onMounted(() => {
-    refreshVersions();
     refreshInternetServers();
     loadFavourites();
 });

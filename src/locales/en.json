@@ -25,6 +25,7 @@
     "browser": {
         "client": "Client",
         "none": "not selected",
+        "autoClient": "Client: auto by server",
         "change": "Change",
         "players": "Players",
         "noPlayers": "No players online",
@@ -46,9 +47,12 @@
     "versions": {
         "title": "Client versions",
         "listTitle": "Client versions",
-        "pageHint": "Installed clients live under appdata/versions.",
+        "pageHint": "Installed clients live under .vcmp/versions.",
         "loading": "Loading…",
         "refresh": "Refresh",
+        "download": "Download",
+        "downloadAll": "Download all",
+        "downloadingAll": "Downloading {version} ({current}/{total})",
         "error": "Failed to list client versions",
         "version": "Version",
         "platform": "Platform",
@@ -60,22 +64,26 @@
         "reinstall": "Reinstall",
         "install": "Install",
         "empty": "No client versions",
-        "hint": "Downloads the official package from the u04 mirror and replaces the old files.",
+        "hint": "Joining a server picks the matching client automatically; download in advance or in bulk here.",
         "downloading": "Downloading…",
         "unpacking": "Unpacking…",
         "done": "Done"
     },
     "home": {
         "title": "Vice City Multiplayer",
-        "subtitle": "Pick a server, then join with your installed client."
+        "subtitle": "Pick a server, then join with the matching client."
     },
     "join": {
         "password": "Password (optional)",
-        "noVersion": "No client selected — install one in Settings → Client versions.",
+        "noVersion": "No client selected.",
         "install": "Install a client",
         "cancel": "Cancel",
         "launch": "Launch",
-        "launched": "Game launched (PID {pid})"
+        "launched": "Game launched (PID {pid})",
+        "checking": "Checking client…",
+        "needClient": "This server needs client {version}.",
+        "download": "Download {version}",
+        "unsupported": "Server version {version} is not supported."
     },
     "internet": {
         "refresh": "Refresh",

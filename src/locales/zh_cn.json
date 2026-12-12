@@ -25,6 +25,7 @@
     "browser": {
         "client": "客户端",
         "none": "未选择",
+        "autoClient": "客户端：按服务器自动选择",
         "change": "更换",
         "players": "玩家",
         "noPlayers": "暂无在线玩家",
@@ -46,9 +47,12 @@
     "versions": {
         "title": "客户端版本",
         "listTitle": "客户端版本",
-        "pageHint": "已安装的客户端保存在 appdata/versions。",
+        "pageHint": "已安装的客户端保存在 .vcmp/versions。",
         "loading": "加载中…",
         "refresh": "刷新",
+        "download": "下载",
+        "downloadAll": "全部下载",
+        "downloadingAll": "正在下载 {version}（{current}/{total}）",
         "error": "获取客户端版本失败",
         "version": "版本",
         "platform": "平台",
@@ -57,25 +61,29 @@
         "vista": "Vista+",
         "installed": "已安装",
         "notInstalled": "未安装",
-        "reinstall": "重新安装",
+        "reinstall": "重新下载",
         "install": "安装",
         "empty": "没有可用的客户端版本",
-        "hint": "从 u04 镜像下载官方包，并原子替换旧文件。",
+        "hint": "加入服务器时会按服务器版本自动选择客户端；也可以在这里提前下载或批量下载。",
         "downloading": "正在下载…",
         "unpacking": "正在解包…",
         "done": "完成"
     },
     "home": {
         "title": "Vice City Multiplayer",
-        "subtitle": "选一个服务器，用已安装的客户端加入。"
+        "subtitle": "选一个服务器，自动使用对应版本的客户端加入。"
     },
     "join": {
         "password": "密码（可选）",
-        "noVersion": "还没有选择客户端——请到 设置 → 客户端版本 安装。",
+        "noVersion": "还没有选择客户端。",
         "install": "去安装客户端",
         "cancel": "取消",
         "launch": "启动",
-        "launched": "游戏已启动（PID {pid}）"
+        "launched": "游戏已启动（PID {pid}）",
+        "checking": "正在检查客户端…",
+        "needClient": "该服务器需要客户端 {version}。",
+        "download": "下载 {version}",
+        "unsupported": "服务器版本 {version} 不在支持列表。"
     },
     "internet": {
         "refresh": "刷新",

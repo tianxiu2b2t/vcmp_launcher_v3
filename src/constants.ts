@@ -71,21 +71,10 @@ export async function refreshInternetServers() {
     }
 }
 
-const SELECTED_VERSION_KEY = 'vcmp.selectedVersion';
-
 /** 内置版本表 + 本机安装状态 */
 export const versions = ref<VersionStatus[]>([]);
 export const versionsLoading = ref(false);
 export const versionsError = ref('');
-/** 当前选中的客户端版本（加入服务器时使用），跨会话记住 */
-export const selectedVersion = ref<string>(
-    localStorage.getItem(SELECTED_VERSION_KEY) ?? '',
-);
-
-watch(selectedVersion, (value) => {
-    if (value) localStorage.setItem(SELECTED_VERSION_KEY, value);
-    else localStorage.removeItem(SELECTED_VERSION_KEY);
-});
 
 export async function refreshVersions() {
     if (versionsLoading.value) return;
@@ -93,14 +82,6 @@ export async function refreshVersions() {
     versionsError.value = '';
     try {
         versions.value = await listVersions();
-        if (
-            !selectedVersion.value ||
-            !versions.value.some((item) => item.version === selectedVersion.value)
-        ) {
-            const preferred =
-                versions.value.find((item) => item.installed) ?? versions.value[0];
-            selectedVersion.value = preferred?.version ?? '';
-        }
     } catch (error) {
         versionsError.value = errorMessage(error);
     } finally {

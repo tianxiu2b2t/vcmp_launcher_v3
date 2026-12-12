@@ -3,21 +3,39 @@
         <div class="dialog">
             <header class="dialog-head">
                 <h3>{{ server.servername || server.server.ip }}</h3>
-                <span class="mono">
-                    {{ server.server.ip }}:{{ server.server.port }}
-                </span>
+                <span class="mono">{{ server.server.ip }}:{{ server.server.port }}</span>
             </header>
             <p class="meta">
                 {{ server.version }} · {{ server.gamemode }} ·
                 {{ server.players }}/{{ server.maxplayers }}
             </p>
 
+            <p v-if="versionsLoading" class="muted">{{ $t('join.checking') }}</p>
+
+            <template v-else-if="!supported">
+                <p class="error">
+                    {{ $t('join.unsupported', { version: targetVersion || '?' }) }}
+                </p>
+            </template>
+
+            <template v-else-if="!installed">
+                <p class="notice">
+                    {{ $t('join.needClient', { version: targetVersion }) }}
+                </p>
+                <button class="download" :disabled="downloading" @click="downloadClient">
+                    {{ $t('join.download', { version: targetVersion }) }}
+                </button>
+                <div v-if="downloading" class="progress">
+                    <span>{{ statusText }}</span>
+                    <span class="mono">{{ Math.round(percent) }}%</span>
+                </div>
+            </template>
+
             <label class="field">
                 <span>{{ $t('join.password') }}</span>
                 <input v-model="password" type="password" autocomplete="off" />
             </label>
 
-            <p v-if="!version" class="error">{{ $t('join.noVersion') }}</p>
             <p v-if="error" class="error">{{ error }}</p>
             <p v-if="message" class="ok">{{ message }}</p>
 
@@ -27,7 +45,7 @@
                 </button>
                 <button
                     class="primary"
-                    :disabled="launching || !version"
+                    :disabled="launching || !supported || !installed"
                     @click="launchGame"
                 >
                     {{ $t('join.launch') }}
@@ -38,28 +56,92 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { errorMessage, launch } from '../bridge';
+import { listen } from '@tauri-apps/api/event';
+import {
+    downloadVersion,
+    errorMessage,
+    getRandomObjectId,
+    launch,
+} from '../bridge';
+import { refreshVersions, versions, versionsLoading } from '../constants';
 import type { ServerInfo } from '../types';
 
-const props = defineProps<{ server: ServerInfo; version: string }>();
+const props = defineProps<{ server: ServerInfo }>();
 const emit = defineEmits<{ (event: 'close'): void }>();
 const { t } = useI18n();
 
 const password = ref('');
 const launching = ref(false);
+const downloading = ref(false);
+const percent = ref(0);
+const statusText = ref('');
 const error = ref('');
 const message = ref('');
 
+const targetVersion = computed(() => props.server.version.trim());
+const info = computed(() =>
+    versions.value.find(
+        (item) => item.version.toLowerCase() === targetVersion.value.toLowerCase(),
+    ),
+);
+const supported = computed(() => Boolean(info.value));
+const installed = computed(() => info.value?.installed ?? false);
+
+onMounted(() => {
+    if (!versions.value.length) refreshVersions();
+});
+
+function statusLabel(status: string) {
+    switch (status) {
+        case 'Downloading':
+            return t('versions.downloading');
+        case 'Unpacking':
+            return t('versions.unpacking');
+        case 'Done':
+            return t('versions.done');
+        default:
+            return status;
+    }
+}
+
+async function downloadClient() {
+    if (downloading.value || !supported.value) return;
+    downloading.value = true;
+    error.value = '';
+    percent.value = 0;
+    statusText.value = t('versions.downloading');
+
+    const echoId = await getRandomObjectId();
+    const unlisten = await listen<{ status: string; progress: number }>(
+        echoId,
+        (event) => {
+            statusText.value = statusLabel(event.payload.status);
+            percent.value = event.payload.progress ?? 0;
+        },
+    );
+    try {
+        await downloadVersion(targetVersion.value, echoId);
+        await refreshVersions();
+    } catch (reason) {
+        error.value = errorMessage(reason);
+    } finally {
+        unlisten();
+        downloading.value = false;
+        percent.value = 0;
+    }
+}
+
 async function launchGame() {
+    if (!installed.value) return;
     launching.value = true;
     error.value = '';
     message.value = '';
     try {
         const pid = await launch(
             props.server.server,
-            props.version,
+            targetVersion.value,
             password.value || undefined,
         );
         message.value = t('join.launched', { pid });
@@ -76,6 +158,7 @@ async function launchGame() {
     position: fixed;
     inset: 0;
     background: rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(2px);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -83,12 +166,12 @@ async function launchGame() {
     padding: 16px;
 }
 .dialog {
-    width: min(420px, 100%);
-    background: var(--bg-color);
+    width: min(440px, 100%);
+    background: color-mix(in srgb, var(--main-color) 4%, var(--bg-color));
     color: var(--color);
-    border-radius: 10px;
+    border-radius: 16px;
     padding: 20px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.4);
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -101,12 +184,42 @@ async function launchGame() {
 }
 .dialog-head h3 {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: 1.05rem;
 }
 .meta {
     margin: 0;
-    opacity: 0.7;
+    opacity: 0.65;
     font-size: 0.85rem;
+}
+.muted {
+    margin: 0;
+    opacity: 0.6;
+    font-size: 0.85rem;
+}
+.notice {
+    margin: 0;
+    font-size: 0.85rem;
+    opacity: 0.85;
+}
+.download {
+    align-self: flex-start;
+    border: 1px solid var(--main-color);
+    background: transparent;
+    color: var(--main-color);
+    border-radius: 8px;
+    padding: 7px 14px;
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+.download:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+.progress {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    opacity: 0.8;
 }
 .field {
     display: flex;
@@ -116,7 +229,7 @@ async function launchGame() {
 }
 .field input {
     padding: 8px 10px;
-    border-radius: 6px;
+    border-radius: 8px;
     border: 1px solid var(--alpha-main-color);
     background: transparent;
     color: inherit;
@@ -130,6 +243,27 @@ async function launchGame() {
     justify-content: flex-end;
     gap: 8px;
     margin-top: 4px;
+}
+.ghost {
+    padding: 7px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--alpha-main-color);
+    background: transparent;
+    color: var(--color);
+    cursor: pointer;
+}
+.primary {
+    padding: 7px 18px;
+    border-radius: 8px;
+    border: none;
+    background: var(--main-color);
+    color: #0b2b2a;
+    font-weight: 600;
+    cursor: pointer;
+}
+.primary:disabled {
+    opacity: 0.45;
+    cursor: default;
 }
 .error {
     margin: 0;
