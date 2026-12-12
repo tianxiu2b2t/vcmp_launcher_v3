@@ -3,7 +3,28 @@
 > 记录本仓库的实际改动，**精确到时间（时区 UTC，括号内为 UTC+8）**。
 > 格式：`## [YYYY-MM-DD HH:MM UTC (HH:MM UTC+8)] 标题`，下面按「新增 / 修改 / 验证 / 备注」列出具体内容。
 
-## [2026-12-12 14:55 UTC (2026-12-12 22:55 UTC+8)] M1 下载层 + M4 第一刀：版本管理、Join、设置分组
+## [2026-12-12 15:04 UTC (2026-12-12 23:04 UTC+8)] 下载超时修正 + 0.4.7.1 端到端安装验证
+
+### 问题
+- 直连 u04.thijn.ovh 只有 ~14 KB/s；`build66B660F1.7z` 是 4.0 MB，完整下载约 5 分钟，
+  原 120s 超时会在中途掐断（`error decoding response body`）。
+
+### 修改
+- `crates/launcher_core/src/resource.rs`：
+  - `DOWNLOAD_TIMEOUT` 120s → 15 分钟，并注明实测速度。
+  - txit 的 `POST /download/` 只在「配置的不是内置静态镜像」时尝试，避免对 u04 发 POST 拿到空 200。
+  - 每个源失败时 `tracing::warn!(url, error)`，便于排查。
+- 新增 `#[ignore]` 的 `e2e_download_and_install`：真实下载 0.4.7.1 → 安装 → 断言 build id 与 `vcmp-game.dll`。
+- `.gitignore`：忽略运行时 `appdata/`。
+
+### 验证
+- ✅ 代理（`http://192.168.2.253:7890`）下 E2E 20.4s 通过；`runner/appdata/versions/0.4.7.1` 含 7 个文件（`vcmp-game.dll`、`bass.dll`、`libpng16.dll`…），`version.txt=66B660F1`。
+- ✅ 单测 10 passed / 1 ignored。
+- ✅ 测速：代理 ≈826 KB/s；直连 ≈14 KB/s。
+- ⚠️ Windows/i686 与 Tauri 命令仍未编译验证。
+
+### 备注
+- 产品是否内置代理配置见 `ENTRY.md` Q9；当前依赖系统 `HTTP_PROXY`/`HTTPS_PROXY`。## [2026-12-12 14:55 UTC (2026-12-12 22:55 UTC+8)] M1 下载层 + M4 第一刀：版本管理、Join、设置分组
 
 ### 新增
 - `crates/launcher_core/src/builds.rs`：6 个 build 的静态表（0.4.7.1/0.4.7.0/04rel006/04rel005/04rel004/04rel003）、XP 能力标注、已安装扫描、版本名/build id 双向查找。

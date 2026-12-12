@@ -97,7 +97,7 @@
 - **DL-03 [P1] `join("download/")` 尾斜杠 + 私有 POST 协议** — `resource.rs:9` 在 base 后拼 `download/`，镜像对尾斜杠返回 404；`POST + multipart json={version,password}` 只适配 txit。修复：URL 规范化（两种斜杠都试）+ 镜像走 GET 静态路径。
 - **DL-04 [P1] 没有 build 清单 / 版本表** — 全仓搜不到 `0.4.7` / `66B660F1`；版本号完全靠用户输入（Debug 页）。修复：内置静态表（见 §2 复核项），可选解析 u04 首页兜底；版本不存在要有明确错误。
 - **DL-05 [P1] 错误不分类** — `anyhow` 字符串直传前端（`bridge.rs:40-47`），前端拿到 reqwest 英文原文；404 / 500 / 解包失败 / 版本不存在 / 磁盘失败无法区分，也没有错误码。修复见 §5.5。
-- **DL-06 [P1] 无超时 / 重试 / 取消 / 断点；整包进内存** — `resource.rs:15-26` 全量 `Vec<u8>`；`CLIENT` 只有 5s connect timeout（`constant.rs:104`），无 read timeout，不可取消，失败不重试。
+- **DL-06 [P1] 无超时 / 重试 / 取消 / 断点；整包进内存** — `resource.rs:15-26` 全量 `Vec<u8>`；`CLIENT` 只有 5s connect timeout（`constant.rs:104`），无 read timeout，不可取消，失败不重试。（实测直连 ~14 KB/s；超时已放宽到 15 分钟，仍缺断点/重试/取消）
 - **DL-07 [P0] 解包不清理、非原子** — `resource.rs:42-50` 直接解到 `versions/<version>/`，已存在目录里的旧 `vcmp-game.dll`/`libpng*` 会被静默保留；解包中途失败留下半成品，下次启动可能拿到坏 DLL。修复：解到 `versions/.tmp-<version>`，校验后原子替换，失败清理。（M1 已做）
 - **DL-08 [P1] 没有客户端包 SHA-256** — HTTP 源尤其需要；期望值来源要定义（内置表或清单文件），损坏包必须拒绝解包。
 - **DL-09 [P2] 下载+解包合成一个 command，阶段不可观测** — `bridge.rs:40-47` 只发英文 status 字符串；没有「下载中/解包中/安装完成/失败」的稳定状态；解包失败后已下载数据丢弃。
@@ -309,7 +309,7 @@ sha256 = ""          # 空 = 用内置期望值
 | 项 | 状态 |
 |---|---|
 | 代码导入 | ✅ v2 `299ad43` 已进入 v3，git 历史保留 |
-| M1 下载层 | ✅ 多源（配置静态 GET → u04 三镜像 → txit POST 兜底）、静态 build 表、错误汇总、原子解包；⏳ 断点续传 / 页面解析 / SHA-256 未做（DL-06/08） |
+| M1 下载层 | ✅ 多源（静态 GET → 镜像回退 → txit POST 兜底）、静态 build 表、错误汇总、原子解包；✅ 端到端：经代理 20s 装出 `0.4.7.1` + `vcmp-game.dll`；⏳ 断点续传 / 页面解析 / SHA-256 未做（DL-06/08） |
 | M4 第一刀 | ✅ 版本管理（安装/重装/选择）、服务器 Join + 密码框、Browse、设置分组、能力徽标；⏳ 收藏 / 历史 / Add Server 未做 |
 | 启动错误 | ✅ 启动失败不再返回 pid 0，stderr/退出码进入错误（INJ-03） |
 | nightly → stable | ✅ 移除 `feature(junction_point)`，`link.rs` 改用 `mklink /J`（失败退化为真实目录） |
@@ -325,6 +325,8 @@ sha256 = ""          # 空 = 用内置期望值
 - Tauri：新增 `list_versions` / `list_installed_versions` / `download_version` / `pick_game_exe`，初始化 dialog 插件。
 - 前端：首页版本管理（下载进度/选择/重装）、服务器列表 Join、密码对话框、设置分组 + Browse、版本能力徽标、移除 Debug 导航。
 - `launch.rs` / `vcmp_core`：vcmp-core 失败时非 0 退出，启动器返回 stderr/退出码而不是 `Ok(0)`（INJ-03）。
+- 下载超时 120s → 15 分钟：实测直连 u04.thijn.ovh ≈14 KB/s（4.0 MB 约 5 分钟），经 `http://192.168.2.253:7890` ≈826 KB/s（约 20s）。
+- `#[ignore]` 端到端测试 `e2e_download_and_install`：真实下载 0.4.7.1 → 安装 → 断言 `version.txt=66B660F1` 与 `vcmp-game.dll` 存在（需代理）。
 
 ---
 
@@ -387,6 +389,7 @@ sha256 = ""          # 空 = 用内置期望值
 | Q5 | `vcmp.txit.top` 还作为源吗？ | 仅可选加速源，不设为默认；失败不阻塞 | ⏳ 待定 |
 | Q6 | `0.4.7.0` 是否保留？ | 保留，标 Vista+（与 0.4.7.1 同） | ⏳ 待定 |
 | Q8 | 前端是重做页面还是延续 v2 布局？ | 重做页面信息架构，保留 `InputEdit`/`Switchbar` 等可用组件 | ⏳ 待定 |
+| Q9 | 启动器要不要内置代理设置（直连镜像很慢）？ | 阶段一先依赖系统 `HTTP_PROXY`/`HTTPS_PROXY`；M4 余项时再评估是否加 `[internet] proxy` | ⏳ 待定 |
 
 ---
 
@@ -399,6 +402,7 @@ sha256 = ""          # 空 = 用内置期望值
 - **安全红线**：未校验哈希不加载第三方 DLL；不改 `vcmp-game.dll`；不把 GBK 当默认编码；不把补丁写死到某个 build 的绝对偏移。
 - **阶段划分**：阶段一（M0–M5）只做原版功能，不引入补丁依赖；阶段二（M6）再开 `[patch]` 与注入器扩展。
 - **工具链**：stable 1.100（Q7）。本机 `/root/.cargo/registry` 只读，用工作区 `.cargo-home`（已 gitignore）；Windows/i686 构建与真机行为需发起人验证（见 v2 `AGENT-CONTEXT.md` §4）。
+- **网络**：直连 u04 镜像约 14 KB/s，`http://192.168.2.253:7890` 代理约 826 KB/s。跑下载/E2E 时设置 `HTTP_PROXY`/`HTTPS_PROXY`（reqwest 自动读取）；产品是否内置代理见 Q9。
 
 ---
 
