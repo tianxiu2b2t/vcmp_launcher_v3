@@ -58,7 +58,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { listen } from '@tauri-apps/api/event';
+import { listen } from '../events';
 import {
     downloadVersion,
     errorMessage,
@@ -279,3 +279,19 @@ async function launchGame() {
     font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 </style>
+
+<style scoped>
+button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+}
+.small,
+.primary,
+.download,
+.ghost {
+    min-height: 28px;
+}
+</style>
+

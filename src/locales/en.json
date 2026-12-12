@@ -108,5 +108,9 @@
     "about": {
         "built_by": "Driven by Rust + Tauri + Vue 3",
         "features": "A simple, fast and good-looking multiplayer launcher"
+    },
+    "window": {
+        "minimize": "Minimize",
+        "close": "Close"
     }
 }

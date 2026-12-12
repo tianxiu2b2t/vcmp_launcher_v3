@@ -1,7 +1,7 @@
 <template>
     <div class="launcher">
-        <header class="titlebar">
-            <span class="brand">{{ $t('common.application_name') }}</span>
+        <header class="titlebar" data-tauri-drag-region>
+            <span class="brand" data-tauri-drag-region>{{ $t('common.application_name') }}</span>
             <nav class="tabs">
                 <button
                     v-for="item in tabs"
@@ -18,6 +18,18 @@
             <button class="tool" @click="refresh">{{ $t('browser.refresh') }}</button>
             <button class="tool" @click="addOpen = true">{{ $t('browser.add') }}</button>
             <button class="tool" @click="settingsOpen = true">{{ $t('browser.settings') }}</button>
+            <div class="window-controls">
+                <button class="win-btn" :title="$t('window.minimize')" @click="minimize">
+                    &#8212;
+                </button>
+                <button
+                    class="win-btn close"
+                    :title="$t('window.close')"
+                    @click="closeApp"
+                >
+                    &#10005;
+                </button>
+            </div>
         </header>
 
         <div v-if="currentLoading" class="statusbar">
@@ -150,6 +162,8 @@ import {
     internetServersTotal,
     refreshInternetServers,
 } from '../constants';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+import { isMock } from '../env';
 import type { ServerInfo } from '../types';
 import { toMillis } from '../utils';
 import AddServerModal from './AddServerModal.vue';
@@ -368,6 +382,14 @@ function join() {
 function onAdded() {
     tab.value = 'favourites';
     loadFavourites();
+}
+
+function minimize() {
+    if (!isMock) getCurrentWindow().minimize();
+}
+
+function closeApp() {
+    if (!isMock) getCurrentWindow().close();
 }
 </script>
 
@@ -781,6 +803,83 @@ table.servers {
 .tool {
     white-space: nowrap;
     flex: 0 0 auto;
+}
+</style>
+
+
+<style scoped>
+.tab,
+.tool,
+.join,
+.star,
+.client {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+}
+.tab {
+    min-height: 28px;
+}
+.tool {
+    min-height: 30px;
+}
+.join {
+    min-height: 34px;
+}
+.star {
+    min-height: 34px;
+}
+.servers th,
+.servers td {
+    white-space: nowrap;
+}
+.servers td {
+    line-height: 1.35;
+}
+.info {
+    align-items: baseline;
+}
+.info span,
+.info strong {
+    white-space: nowrap;
+}
+.info span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+</style>
+
+
+<style scoped>
+.titlebar {
+    user-select: none;
+}
+.window-controls {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 6px;
+}
+.win-btn {
+    width: 30px;
+    height: 28px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--color);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+}
+.win-btn:hover {
+    background: color-mix(in srgb, var(--main-color) 14%, transparent);
+}
+.win-btn.close:hover {
+    background: #e5484d;
+    color: #fff;
 }
 </style>
 

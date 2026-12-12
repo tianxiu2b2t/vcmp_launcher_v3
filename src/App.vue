@@ -35,3 +35,18 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 </style>
+
+<style>
+button {
+    font-family: inherit;
+    white-space: nowrap;
+}
+button:active:not(:disabled) {
+    transform: translateY(1px);
+}
+input,
+select {
+    font-family: inherit;
+}
+</style>
+

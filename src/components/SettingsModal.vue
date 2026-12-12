@@ -180,3 +180,19 @@ h2 {
 }
 </style>
 
+
+<style scoped>
+button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+}
+.small,
+.primary,
+.download,
+.ghost {
+    min-height: 28px;
+}
+</style>
+

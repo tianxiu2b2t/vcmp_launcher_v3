@@ -58,7 +58,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { listen } from '@tauri-apps/api/event';
+import { listen } from '../events';
 import { downloadVersion, errorMessage, getRandomObjectId } from '../bridge';
 import { versions, versionsError, versionsLoading, refreshVersions } from '../constants';
 import type { VersionStatus } from '../types';
@@ -236,3 +236,19 @@ td {
     font-size: 12px;
 }
 </style>
+
+<style scoped>
+button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+}
+.small,
+.primary,
+.download,
+.ghost {
+    min-height: 28px;
+}
+</style>
+
