@@ -17,7 +17,7 @@
 | 必须达成 | ① 下载在 txit.top 挂掉时仍可用 ② 全线 UTF-8（GBK 只做边界兼容） ③ 中文补丁由启动器托管（**阶段二**） ④ XP SP3 能跑。 |
 | v2 真实状态 | 注入链路可用（这是唯一已闭环的部分）；下载单源、编码默认 GBK、零补丁管理、零测试、前端主流程是空壳。 |
 | 最大风险 | 正式补丁 DLL 尚未存在（只有探针）；XP 无法在当前环境验证；`Config` 丢未知键会直接破坏双端共享。 |
-| 先做 | **M0 已完成**：导入 v2（保留历史）、修 DL-01、stable 化、3 个单测通过；下一步 M1 下载多源。 |
+| 先做 | **M0 + M1 + M4 第一刀已完成**（10 个单测、前端构建通过）；下一步 M2 编码/配置，然后 M3 与 M4 余项。 |
 | 问题规模 | 65 条：P0 **27** / P1 **29** / P2 **8** + 1 条边界声明。 |
 | 工具链 | **stable 1.100**（Q7）：`junction_point` 已换成 `mklink /J`，`cargo +stable test` 可跑。 |
 
@@ -93,12 +93,12 @@
 ### 4.1 下载与更新（DL）
 
 - **DL-01 [P0] `get_update_url` 回退到错误的表** — `config.rs:68` 用 `MIRROR_MASTER_URLS[0]`，update 解析失败时拿到 master 镜像；顺带 `:63` 日志文案也写成 master。修复：改 `MIRROR_UPDATE_URLS[0]`（**M0 已修**）。验收：单测 `update_url_falls_back_to_update_mirror`（已补 3 个）。
-- **DL-02 [P0] 下载只有 `vcmp.txit.top` 一条路** — `resource.rs:9` 只用 `get_update_url()`，默认值即 txit（`config.rs:32`）；`UPDATE_URLS`（`constant.rs:29-33`）从未被下载代码使用。txit 已 500/404 ⇒ 目标 3 当前不成立。修复：源优先级 = 配置项 → 内置 u04 镜像（GET `files/build<ID>.7z`）→ txit（可选加速）；逐个回退并保留每个源的失败原因。
+- **DL-02 [P0] 下载只有 `vcmp.txit.top` 一条路** — `resource.rs:9` 只用 `get_update_url()`，默认值即 txit（`config.rs:32`）；`UPDATE_URLS`（`constant.rs:29-33`）从未被下载代码使用。txit 已 500/404 ⇒ 目标 3 当前不成立。修复：源优先级 = 配置项 → 内置 u04 镜像（GET `files/build<ID>.7z`）→ txit（可选加速）；逐个回退并保留每个源的失败原因。（M1 已做）
 - **DL-03 [P1] `join("download/")` 尾斜杠 + 私有 POST 协议** — `resource.rs:9` 在 base 后拼 `download/`，镜像对尾斜杠返回 404；`POST + multipart json={version,password}` 只适配 txit。修复：URL 规范化（两种斜杠都试）+ 镜像走 GET 静态路径。
 - **DL-04 [P1] 没有 build 清单 / 版本表** — 全仓搜不到 `0.4.7` / `66B660F1`；版本号完全靠用户输入（Debug 页）。修复：内置静态表（见 §2 复核项），可选解析 u04 首页兜底；版本不存在要有明确错误。
 - **DL-05 [P1] 错误不分类** — `anyhow` 字符串直传前端（`bridge.rs:40-47`），前端拿到 reqwest 英文原文；404 / 500 / 解包失败 / 版本不存在 / 磁盘失败无法区分，也没有错误码。修复见 §5.5。
 - **DL-06 [P1] 无超时 / 重试 / 取消 / 断点；整包进内存** — `resource.rs:15-26` 全量 `Vec<u8>`；`CLIENT` 只有 5s connect timeout（`constant.rs:104`），无 read timeout，不可取消，失败不重试。
-- **DL-07 [P0] 解包不清理、非原子** — `resource.rs:42-50` 直接解到 `versions/<version>/`，已存在目录里的旧 `vcmp-game.dll`/`libpng*` 会被静默保留；解包中途失败留下半成品，下次启动可能拿到坏 DLL。修复：解到 `versions/.tmp-<version>`，校验后原子替换，失败清理。
+- **DL-07 [P0] 解包不清理、非原子** — `resource.rs:42-50` 直接解到 `versions/<version>/`，已存在目录里的旧 `vcmp-game.dll`/`libpng*` 会被静默保留；解包中途失败留下半成品，下次启动可能拿到坏 DLL。修复：解到 `versions/.tmp-<version>`，校验后原子替换，失败清理。（M1 已做）
 - **DL-08 [P1] 没有客户端包 SHA-256** — HTTP 源尤其需要；期望值来源要定义（内置表或清单文件），损坏包必须拒绝解包。
 - **DL-09 [P2] 下载+解包合成一个 command，阶段不可观测** — `bridge.rs:40-47` 只发英文 status 字符串；没有「下载中/解包中/安装完成/失败」的稳定状态；解包失败后已下载数据丢弃。
 
@@ -130,7 +130,7 @@
 
 - **INJ-01 [P0] 环境块只带 `SystemRoot` 且类型错** — `windows.rs:16-18` 白名单只有 SystemRoot；`:60-72` 把 `String` 的 UTF-8 字节直接当环境块（`CREATE_UNICODE_ENVIRONMENT` 被注释，`:81`），非 ASCII 值会坏。后果：补丁 `GetTempPath` 可能落到 `C:\`，缺 `USERPROFILE`/`APPDATA`/`PATH`。修复：按 CreateProcessW 要求构造（UTF-16 + 标志，或系统 ANSI），至少带 `SystemRoot/TEMP/TMP/USERPROFILE/APPDATA/PATH`。
 - **INJ-02 [P0] `LoadLibraryW` 失败不检测** — `windows.rs:145-151` 只 `WaitForSingleObject`，没有 `GetExitCodeThread`；DLL 不存在/位数不符/加载失败时远程线程正常结束，函数返回成功，随后 `clean()` 里 `ResumeThread`（`:164`）⇒ 游戏起来了但没注入，用户只看到黑屏/无补丁。
-- **INJ-03 [P0] 启动失败被吞成 pid 0** — `launcher_core/launch.rs:75-94` 同步读 stdout 直到 `pid: `，读不到返回 `Ok(0)`；vcmp_core 错误只走 stderr 且被丢弃（`:70-72` 只 pipe stdout），退出码不检查。前端 `launch`（`bridge.rs:56-58`）因此永远「成功」。
+- **INJ-03 [P0] 启动失败被吞成 pid 0** — `launcher_core/launch.rs:75-94` 同步读 stdout 直到 `pid: `，读不到返回 `Ok(0)`；vcmp_core 错误只走 stderr 且被丢弃（`:70-72` 只 pipe stdout），退出码不检查。前端 `launch`（`bridge.rs:56-58`）因此永远「成功」。（M1 已修）
 - **INJ-04 [P1] 注入路径与文件校验** — `windows.rs:90` 直接用 `self.dll_file`，没有 `absolute()`/存在性/PE 位数校验；`launch.rs:26-29` 的架构检查只针对注入器自身。
 - **INJ-05 [P1] 游戏命令行参数可疑且分散** — `vcmp_core/src/launch.rs:72-79` 拼 `-c -h <ip> -c -p <port> -n <name> [-z <pass>]`：`-c` 重复，`-z` 密码参数需实测；参数契约同时存在于 clap（`main.rs:13-34`）与拼串处，易漂移。需一次官方客户端参数实测并集中定义。
 - **INJ-06 [P1] 系统错误码未翻译** — `lib.rs:31-65` 输出 `CreateProcessWFailed 123` 这类原文；T6 要求「人话」。需要 `FormatMessage`/错误码表 + 建议操作。
@@ -149,9 +149,9 @@
 
 ### 4.6 前端与交互（UI）
 
-- **UI-01 [P0] 首页是空壳** — `Home.vue` 只有注释；没有「选版本 → 启动 → 进服务器」的主入口。
-- **UI-02 [P0] 服务器列表不能启动** — `ServerList.vue` 只有展示表格，没有 Join/收藏/密码按钮；`launch` 只在 `Debug.vue:41` 出现。
-- **UI-03 [P0] 没有版本管理页** — 下载只在 `Debug.vue:28-34` 手填版本号；没有「已安装/可下载/校验中/失败重试」。
+- **UI-01 [P0] 首页是空壳** — `Home.vue` 只有注释；没有「选版本 → 启动 → 进服务器」的主入口。（M4 已做：首页版本管理）
+- **UI-02 [P0] 服务器列表不能启动** — `ServerList.vue` 只有展示表格，没有 Join/收藏/密码按钮；`launch` 只在 `Debug.vue:41` 出现。（M4 已做：列表 Join + 密码框）
+- **UI-03 [P0] 没有版本管理页** — 下载只在 `Debug.vue:28-34` 手填版本号；没有「已安装/可下载/校验中/失败重试」。（M4 已做）
 - **UI-04 [P0] 没有补丁 UI** — 开关、状态、哈希错误、日志入口、移除按钮全部缺失（T4/T6）。
 - **UI-05 [P1] 设置页不可用** — 5 个裸 `InputEdit` 硬编码中文；没有目录选择（`bridge.rs:34-37` 的 `open_folder_dialog` 返回 `None` 且未注册到 handler）。
 - **UI-06 [P1] 进度条是死 UI + 事件泄漏** — `constants.ts:50` 的 `progressbar` 只被 `Progressbar.vue` 读，从没人写；真正的事件监听在 `Debug.vue:28-34`，每次下载 `listen` 不 `unlisten`（任务书坑 5 的「事件串台」会以内存泄漏形式出现）。
@@ -172,7 +172,7 @@
 
 ### 4.8 工程化（ENG）
 
-- **ENG-01 [P1] 零测试** — 没有 `tests/`，`cargo test` 0 用例；任务书要求至少 3 个单测（T1/T3/T4）。属交付硬要求。
+- **ENG-01 [P1] 零测试** — 没有 `tests/`，`cargo test` 0 用例；任务书要求至少 3 个单测（T1/T3/T4）。属交付硬要求。（现有 10 个单测，集成/E2E 仍缺）
 - **ENG-02 [P1] 无 CI** — 无 `.github/`；`cargo check --target i686-pc-windows-msvc` 从未跑通（本机 Linux 只能 check host）。
 - **ENG-03 [P1] 依赖 nightly（M0 已解决）** — v2 的 `feature(junction_point)` 已删除；`link.rs` 改用 `cmd /C mklink /J`（`CREATE_NO_WINDOW`），失败退化为真实目录。stable 1.100 下验证（见 §6.1）。
 - **ENG-04 [P1] 满屏 unwrap/panic** — `database.rs` 多处、`state.rs:65` `emit().unwrap()`（窗口关闭即 panic）、`config.rs:110/114`、`launch.rs:81`；网络/磁盘抖动会变崩溃。
@@ -309,11 +309,22 @@ sha256 = ""          # 空 = 用内置期望值
 | 项 | 状态 |
 |---|---|
 | 代码导入 | ✅ v2 `299ad43` 已进入 v3，git 历史保留 |
-| DL-01 | ✅ 修复 + 3 个单测（`config.rs`） |
+| M1 下载层 | ✅ 多源（配置静态 GET → u04 三镜像 → txit POST 兜底）、静态 build 表、错误汇总、原子解包；⏳ 断点续传 / 页面解析 / SHA-256 未做（DL-06/08） |
+| M4 第一刀 | ✅ 版本管理（安装/重装/选择）、服务器 Join + 密码框、Browse、设置分组、能力徽标；⏳ 收藏 / 历史 / Add Server 未做 |
+| 启动错误 | ✅ 启动失败不再返回 pid 0，stderr/退出码进入错误（INJ-03） |
 | nightly → stable | ✅ 移除 `feature(junction_point)`，`link.rs` 改用 `mklink /J`（失败退化为真实目录） |
-| 测试 | ✅ `cargo +stable test -p launcher_core --locked`：3 passed；本机 registry 只读，`CARGO_HOME` 指向工作区 `.cargo-home` |
-| 前端依赖 | ⏳ `node_modules` 未安装（下一步 `pnpm install`） |
-| Windows/i686 | ⏳ 本机无法验证，需 Windows 侧 `cargo check --target i686-pc-windows-msvc` |
+| 测试 | ✅ `cargo +stable test -p launcher_core --locked`：**10 passed**（build 表 4 + 下载/安装 2 + 配置 3 + 未知版本 1） |
+| 前端构建 | ✅ `npm run build`（`vue-tsc --noEmit && vite build`，78 modules）；pnpm 在本沙箱因只读 store 不可用，改用 npm + 复制 v2 `node_modules` |
+| Windows/i686 | ⏳ 本机无法验证，需 Windows 侧 `cargo check --target i686-pc-windows-msvc`；`mklink` / 文件对话框 / 注入分支需真机 |
+
+### 6.2 本轮交付（M1 + M4 第一刀）
+
+- 新增 `crates/launcher_core/src/builds.rs`：6 个 build 的静态表、能力标注、已安装扫描；版本名与 build id 双向查找。
+- 重写 `resource.rs`：静态镜像 GET（配置 → u04 三镜像）→ txit POST 兜底；每个源的失败原因汇总成一条错误；先解到 `.tmp-*`，校验 `vcmp-game.dll` 后原子替换（DL-02/03/04/05/07）。
+- `config.rs`：默认 `update_url` 改为实测可用的 `http://u04.thijn.ovh`（Q5）。
+- Tauri：新增 `list_versions` / `list_installed_versions` / `download_version` / `pick_game_exe`，初始化 dialog 插件。
+- 前端：首页版本管理（下载进度/选择/重装）、服务器列表 Join、密码对话框、设置分组 + Browse、版本能力徽标、移除 Debug 导航。
+- `launch.rs` / `vcmp_core`：vcmp-core 失败时非 0 退出，启动器返回 stderr/退出码而不是 `Ok(0)`（INJ-03）。
 
 ---
 

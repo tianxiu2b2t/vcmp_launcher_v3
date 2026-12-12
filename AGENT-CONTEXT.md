@@ -10,7 +10,8 @@
 - M0 完成：DL-01（`get_update_url` 回退）修复 + 3 个单测；移除 `feature(junction_point)`，`link.rs` 改 `cmd /C mklink /J`。
 - 验证：`CARGO_HOME=$PWD/.cargo-home cargo +stable test -p launcher_core --locked` → **3 passed**（stable 1.100）。
 - 环境坑：`/root/.cargo` 只读，且 `/tmp` 在**每条命令里都是独立临时目录**；`CARGO_HOME` 必须放在工作区 `.cargo-home`（已 gitignore）。
-- 下一轮：M1 下载层（多源、静态 build 表、类型化错误、原子解包、SHA-256）。问题编号与契约见 `ENTRY.md` §4/§5。
+- 已完成：M1 下载层（多源/原子解包）、M4 第一刀（版本管理/Join/Browse）、INJ-03；单测 10 passed，`npm run build` 通过。
+- 下一轮：M2（decode_auto/配置迁移/未知键）+ M4 余项（收藏/历史/Add Server/密码记忆），然后 M3。问题编号与契约见 `ENTRY.md` §4/§5。
 
 ## 1. 本轮做了什么
 

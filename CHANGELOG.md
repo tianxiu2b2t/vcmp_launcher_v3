@@ -3,7 +3,31 @@
 > 记录本仓库的实际改动，**精确到时间（时区 UTC，括号内为 UTC+8）**。
 > 格式：`## [YYYY-MM-DD HH:MM UTC (HH:MM UTC+8)] 标题`，下面按「新增 / 修改 / 验证 / 备注」列出具体内容。
 
-## [2026-12-12 14:36 UTC (2026-12-12 22:36 UTC+8)] v3 启动：导入 v2 基线、修 update_url 回退、迁移 stable
+## [2026-12-12 14:55 UTC (2026-12-12 22:55 UTC+8)] M1 下载层 + M4 第一刀：版本管理、Join、设置分组
+
+### 新增
+- `crates/launcher_core/src/builds.rs`：6 个 build 的静态表（0.4.7.1/0.4.7.0/04rel006/04rel005/04rel004/04rel003）、XP 能力标注、已安装扫描、版本名/build id 双向查找。
+- `crates/src-tauri/src/bridge.rs`：`list_versions`、`list_installed_versions`、`download_version`、`pick_game_exe`（原生文件对话框）。
+- 前端：`JoinDialog.vue`、首页版本管理、ServerList 的 Join 列、设置页分组 + Browse、版本能力徽标、i18n 键（zh_cn/en）。
+
+### 修改
+- `resource.rs` 重写：配置静态源 → u04 三镜像 GET → txit POST 兜底；逐源汇总失败原因；先解到 `versions/.tmp-<version>-<pid>`，校验 `vcmp-game.dll` 后原子替换旧目录（DL-02/03/04/05/07）。
+- `config.rs`：默认 `update_url` 改为 `http://u04.thijn.ovh`（实测 206；txit 与 u04.vc-mp.org 均 404）。
+- `launch.rs` / `vcmp_core`：vcmp-core 失败以非 0 退出；启动器读取 stderr + 退出码并返回错误，不再把「没读到 pid」当成 `Ok(0)`（INJ-03）。
+- 前端 `Internet.vue` / `Settings.vue` / `Debug.vue` / `App.vue`：Join 流程、Browse、去掉 Debug 导航；`About.vue`/locales 去掉 V2 字样。
+- `.gitignore`：忽略 `.pnpm-store`。
+
+### 验证
+- ✅ `CARGO_HOME=$PWD/.cargo-home cargo +stable test -p launcher_core --locked`：**10 passed / 0 failed**。
+- ✅ `cargo +stable check -p vcmp_core --locked` 通过。
+- ✅ `npm run build`（`vue-tsc --noEmit && vite build`）：78 modules，0 error（字体 404 告警仍在，UI-09）。
+- ✅ 镜像探测：`u04.thijn.ovh/files/build66B660F1.7z` = HTTP 206；`u04.vc-mp.org` = 404；`vcmp.txit.top/download/` = 404。
+- ⚠️ 本机无法编译 `src-tauri`（缺 GTK/WebKit）与 Windows 目标；Tauri 命令、`mklink /J`、文件对话框、注入分支需在 Windows 上验证。
+
+### 备注
+- 本沙箱 pnpm 不可用（全局 store 只读 + 版本管理锁），前端验证改用 npm，并复用 v2 的 `node_modules`；`pnpm-lock.yaml` 未改动。
+- 下载仍是整包进内存、单次尝试；断点/重试/取消/SHA-256 留给 DL-06/DL-08。
+- 收藏 / 历史 / Add Server 仍是 M4 余项。## [2026-12-12 14:36 UTC (2026-12-12 22:36 UTC+8)] v3 启动：导入 v2 基线、修 update_url 回退、迁移 stable
 
 ### 新增
 - `ENTRY.md`：v3 入口文档（目标/边界、v2 代码核验、65 条问题、契约、阶段化里程碑、验收、决策）。
