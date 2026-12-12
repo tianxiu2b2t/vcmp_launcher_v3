@@ -31,7 +31,7 @@
                 </div>
             </template>
 
-            <label class="field">
+            <label v-if="server.password" class="field">
                 <span>{{ $t('join.password') }}</span>
                 <input v-model="password" type="password" autocomplete="off" />
             </label>
