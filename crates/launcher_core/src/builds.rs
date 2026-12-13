@@ -200,6 +200,15 @@ pub fn import_legacy_versions() -> Vec<String> {
                 }
             }
         }
+        if let Some(appdata) = std::env::var_os("APPDATA") {
+            let base = std::path::PathBuf::from(appdata).join("VCMP");
+            roots.push(base.clone());
+            if let Ok(entries) = std::fs::read_dir(&base) {
+                for entry in entries.flatten() {
+                    roots.push(entry.path());
+                }
+            }
+        }
         if let Some(game_dir) = crate::config::get_config().game.game_dir() {
             let vcmp = game_dir.join("VCMP");
             if let Ok(entries) = std::fs::read_dir(&vcmp) {

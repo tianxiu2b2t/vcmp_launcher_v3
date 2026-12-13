@@ -170,25 +170,39 @@ pub struct VcmpConfigFile {
 }
 
 fn vcmp_config_path() -> Result<std::path::PathBuf, String> {
-    let config = launcher_core::config::get_config();
-    let game_dir = config
-        .game
-        .game_dir()
-        .ok_or_else(|| "GTA:VC 路径未设置".to_string())?;
-    let base = game_dir.join("VCMP");
-    let preferred = base.join("04beta").join("vcmp_config.txt");
-    if preferred.exists() {
-        return Ok(preferred);
-    }
-    if let Ok(entries) = std::fs::read_dir(&base) {
-        for entry in entries.flatten() {
-            let candidate = entry.path().join("vcmp_config.txt");
-            if candidate.exists() {
-                return Ok(candidate);
+    let mut candidates = Vec::new();
+
+    // 旧版 VC:MP 客户端把配置放在 %APPDATA%\VCMP\<version>\。
+    if let Some(appdata) = std::env::var_os("APPDATA") {
+        let base = std::path::PathBuf::from(appdata).join("VCMP");
+        candidates.push(base.join("04beta").join("vcmp_config.txt"));
+        if let Ok(entries) = std::fs::read_dir(&base) {
+            for entry in entries.flatten() {
+                candidates.push(entry.path().join("vcmp_config.txt"));
             }
         }
     }
-    Ok(preferred)
+
+    // 新一些的安装也可能把 VCMP 放在游戏目录下。
+    if let Some(game_dir) = launcher_core::config::get_config().game.game_dir() {
+        let base = game_dir.join("VCMP");
+        candidates.push(base.join("04beta").join("vcmp_config.txt"));
+        if let Ok(entries) = std::fs::read_dir(&base) {
+            for entry in entries.flatten() {
+                candidates.push(entry.path().join("vcmp_config.txt"));
+            }
+        }
+    }
+
+    for candidate in &candidates {
+        if candidate.exists() {
+            return Ok(candidate.clone());
+        }
+    }
+    candidates
+        .into_iter()
+        .next()
+        .ok_or_else(|| "找不到 VC:MP 配置目录".to_string())
 }
 
 /// 读取 \VCMP\04beta\vcmp_config.txt（找不到时自动尝试 VCMP 下其他版本目录）。
