@@ -8,7 +8,7 @@
             </label>
             <p v-if="error" class="error">{{ error }}</p>
             <footer>
-                <button @click="emit('close')">{{ $t('add.cancel') }}</button>
+                <button class="ghost" @click="emit('close')">{{ $t('add.cancel') }}</button>
                 <button class="primary" :disabled="saving" @click="submit">
                     {{ $t('add.add') }}
                 </button>
@@ -168,6 +168,38 @@ button {
 .download,
 .ghost {
     min-height: 28px;
+}
+</style>
+
+
+<style scoped>
+footer {
+    gap: 8px;
+    align-items: center;
+}
+.ghost {
+    min-height: 32px;
+    padding: 0 16px;
+    border-radius: 8px;
+    border: 1px solid var(--alpha-main-color);
+    background: color-mix(in srgb, var(--main-color) 6%, transparent);
+    color: var(--color);
+    font-size: 13px;
+    cursor: pointer;
+}
+.ghost:hover {
+    background: color-mix(in srgb, var(--main-color) 14%, transparent);
+}
+.primary {
+    min-height: 32px;
+    padding: 0 18px;
+    border-radius: 8px;
+    border: none;
+    background: var(--main-color);
+    color: #0b2b2a;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
 }
 </style>
 

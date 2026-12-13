@@ -35,7 +35,8 @@
         "add": "Add Server",
         "settings": "Settings",
         "addFavourite": "Add to favourites",
-        "removeFavourite": "Remove from favourites"
+        "removeFavourite": "Remove from favourites",
+        "offline": "Offline"
     },
     "add": {
         "title": "Add Server",

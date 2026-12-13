@@ -33,6 +33,8 @@ export interface ServerInfo {
     players_list: string[];
     version: string;
     elapsed: Duration;
+    /** 前端标记：收藏/历史里的服务器当前 ping 不通 */
+    offline?: boolean;
 }
 
 export interface Duration {

@@ -75,20 +75,32 @@
                         <tr
                             v-for="server in rows"
                             :key="keyOf(server)"
-                            :class="{ selected: selected && keyOf(server) === keyOf(selected) }"
+                            :class="{
+                                selected: selected && keyOf(server) === keyOf(selected),
+                                offline: server.offline,
+                            }"
                             @click="selected = server"
                             @dblclick="join"
                         >
                             <td class="col-name">
                                 <span v-if="server.password" class="lock">🔒</span>
                                 {{ server.servername || '—' }}
+                                <span v-if="server.offline" class="offline-tag">
+                                    {{ $t('browser.offline') }}
+                                </span>
                             </td>
-                            <td class="col-ping mono">{{ Math.round(toMillis(server.elapsed)) }}</td>
+                            <td class="col-ping mono">
+                                {{ server.offline ? '—' : Math.round(toMillis(server.elapsed)) }}
+                            </td>
                             <td class="col-players mono">
                                 {{ server.players }}/{{ server.maxplayers }}
                             </td>
-                            <td class="col-version mono">{{ server.version }}</td>
-                            <td class="col-mode">{{ server.gamemode }}</td>
+                            <td class="col-version mono">
+                                {{ server.offline ? '—' : server.version }}
+                            </td>
+                            <td class="col-mode">
+                                {{ server.offline ? '—' : server.gamemode }}
+                            </td>
                         </tr>
                     </tbody>
                 </table>
@@ -137,7 +149,7 @@
                 >
                     {{ isFavourite ? '★' : '☆' }}
                 </button>
-                <button class="join" :disabled="!selected" @click="join">
+                <button class="join" :disabled="!selected || selected.offline" @click="join">
                     {{ $t('browser.join') }}
                 </button>
             </div>
@@ -323,7 +335,20 @@ async function loadFavourites() {
                 try {
                     favourites.value.push(await pingServer(item.server, 4000));
                 } catch {
-                    // 收藏的服务器可能离线，跳过即可。
+                    // 离线也要保留在列表里，方便用户删除或稍后重试。
+                    favourites.value.push({
+                        server: item.server,
+                        servername: item.server.ip + ':' + item.server.port,
+                        gamemode: '—',
+                        map: '—',
+                        players: 0,
+                        maxplayers: 0,
+                        password: false,
+                        players_list: [],
+                        version: '—',
+                        elapsed: { secs: 9999, nanos: 0 },
+                        offline: true,
+                    });
                 }
             }),
         );
@@ -391,7 +416,7 @@ async function toggleFavourite() {
 }
 
 function join() {
-    if (selected.value) {
+    if (selected.value && !selected.value.offline) {
         joinTarget.value = selected.value;
     }
 }
@@ -942,6 +967,21 @@ table.servers {
     font-weight: 600;
     opacity: 0.85;
     white-space: nowrap;
+}
+</style>
+
+
+<style scoped>
+.offline {
+    opacity: 0.55;
+}
+.offline-tag {
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 999px;
+    border: 1px solid currentColor;
+    font-size: 10px;
+    opacity: 0.8;
 }
 </style>
 

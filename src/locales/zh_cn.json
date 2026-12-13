@@ -35,7 +35,8 @@
         "add": "添加服务器",
         "settings": "设置",
         "addFavourite": "加入收藏",
-        "removeFavourite": "取消收藏"
+        "removeFavourite": "取消收藏",
+        "offline": "离线"
     },
     "add": {
         "title": "添加服务器",
