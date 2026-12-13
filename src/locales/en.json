@@ -112,7 +112,17 @@
         "back": "Back",
         "profiles": "Profiles",
         "addProfile": "New profile name",
-        "add": "Add"
+        "add": "Add",
+        "appearance": "Appearance",
+        "theme": "Theme",
+        "themeSystem": "System",
+        "themeLight": "Light",
+        "themeDark": "Dark",
+        "accent": "Accent color",
+        "reset": "Reset",
+        "fontSize": "Font size",
+        "customCss": "Custom CSS",
+        "customCssHint": "Optional CSS applied to the launcher"
     },
     "about": {
         "title": "About",

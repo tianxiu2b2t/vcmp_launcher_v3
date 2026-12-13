@@ -9,6 +9,58 @@
 
         <div class="cards">
             <section class="card">
+                <h3>{{ $t('settings.appearance') }}</h3>
+
+                <label class="row">
+                    <span>{{ $t('settings.theme') }}</span>
+                    <select v-model="config.ui.theme">
+                        <option value="system">{{ $t('settings.themeSystem') }}</option>
+                        <option value="light">{{ $t('settings.themeLight') }}</option>
+                        <option value="dark">{{ $t('settings.themeDark') }}</option>
+                    </select>
+                </label>
+
+                <div class="row">
+                    <span>{{ $t('settings.accent') }}</span>
+                    <div class="accent-row">
+                        <button
+                            v-for="color in presets"
+                            :key="color"
+                            class="swatch"
+                            :class="{ active: config.ui.accent === color }"
+                            :style="{ background: color }"
+                            :title="color"
+                            @click="config.ui.accent = color"
+                        ></button>
+                        <input v-model="config.ui.accent" type="color" />
+                        <button class="small" @click="config.ui.accent = ''">
+                            {{ $t('settings.reset') }}
+                        </button>
+                    </div>
+                </div>
+
+                <label class="row">
+                    <span>{{ $t('settings.fontSize') }}</span>
+                    <input
+                        v-model.number="config.ui.font_size"
+                        type="range"
+                        min="11"
+                        max="18"
+                        step="1"
+                    />
+                </label>
+
+                <label class="row">
+                    <span>{{ $t('settings.customCss') }}</span>
+                    <textarea
+                        v-model="config.ui.custom_css"
+                        rows="4"
+                        :placeholder="$t('settings.customCssHint')"
+                    ></textarea>
+                </label>
+            </section>
+
+            <section class="card">
                 <h3>{{ $t('settings.game') }}</h3>
 
                 <label class="row">
@@ -92,6 +144,11 @@ import { pickGameExe } from '../bridge';
 
 const emit = defineEmits<{ (event: 'close'): void }>();
 const newProfile = ref('');
+const presets = ['#0fc6c2', '#4f7cff', '#b45cff', '#ff9f43', '#ff5c8a', '#37c978'];
+
+if (!config.value.ui) {
+    config.value.ui = {};
+}
 
 const profiles = computed(() => config.value.game.profiles ?? []);
 
@@ -264,3 +321,56 @@ async function browse() {
     cursor: pointer;
 }
 </style>
+
+<style scoped>
+.row select,
+.row textarea {
+    width: 100%;
+    padding: 7px 9px;
+    border-radius: 8px;
+    border: 1px solid var(--alpha-main-color);
+    background: transparent;
+    color: var(--color);
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+}
+.row select:focus,
+.row textarea:focus {
+    border-color: var(--main-color);
+}
+.row textarea {
+    resize: vertical;
+}
+.accent-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.swatch {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    padding: 0;
+}
+.swatch.active {
+    border-color: var(--color);
+    box-shadow: 0 0 0 2px var(--bg-color);
+}
+.accent-row input[type='color'] {
+    width: 32px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid var(--alpha-main-color);
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+}
+.row input[type='range'] {
+    accent-color: var(--main-color);
+}
+</style>
+

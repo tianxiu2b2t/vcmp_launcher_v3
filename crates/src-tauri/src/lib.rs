@@ -10,7 +10,9 @@ pub static APP_HANDLE: OnceLock<&'static AppHandle> = OnceLock::new();
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub async fn run() -> tauri::Result<()> {
-    launcher_core::logger::init(launcher_core::logger::LoggerConfig::default());
+    launcher_core::logger::init(
+        launcher_core::logger::LoggerConfig::default().with_file_log(true),
+    );
     launcher_core::config::init_config();
     launcher_core::launch::init();
     launcher_core::database::init_database().await;

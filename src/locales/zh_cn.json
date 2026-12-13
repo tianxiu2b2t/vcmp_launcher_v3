@@ -112,7 +112,17 @@
         "back": "返回",
         "profiles": "玩家配置",
         "addProfile": "新配置名称",
-        "add": "添加"
+        "add": "添加",
+        "appearance": "外观",
+        "theme": "主题",
+        "themeSystem": "跟随系统",
+        "themeLight": "浅色",
+        "themeDark": "深色",
+        "accent": "强调色",
+        "reset": "恢复默认",
+        "fontSize": "字号",
+        "customCss": "自定义 CSS",
+        "customCssHint": "可选，追加到启动器样式"
     },
     "about": {
         "title": "关于",

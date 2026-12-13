@@ -11,9 +11,17 @@ export interface InternetConfig {
     proxy?: string;
 }
 
+export interface UiConfig {
+    accent?: string;
+    theme?: string;
+    font_size?: number;
+    custom_css?: string;
+}
+
 export interface Config {
     game: GameConfig;
     internet: InternetConfig;
+    ui: UiConfig;
 }
 
 export interface Server {

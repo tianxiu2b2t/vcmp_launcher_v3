@@ -63,6 +63,7 @@ export function getConfig(): Config {
             game_exe: 'D:\\VC\\gta-vc.exe',
             username: 'preview',
         },
+        ui: {},
     };
 }
 

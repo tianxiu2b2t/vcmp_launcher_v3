@@ -31,7 +31,7 @@ body {
     background: var(--bg-color);
     color: var(--color);
     font-family: 'HarmonyOS Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-    font-size: 13px;
+    font-size: var(--font-size, 13px);
     -webkit-font-smoothing: antialiased;
 }
 </style>

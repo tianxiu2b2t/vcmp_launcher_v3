@@ -7,7 +7,7 @@ import {
     pingServer,
     setConfig,
 } from './bridge';
-import { ServerInfo, VersionStatus } from './types';
+import { Config, ServerInfo, VersionStatus } from './types';
 import { hashServer } from './utils';
 
 export const systemDarkMode = computed(() => {
@@ -19,20 +19,65 @@ export const progressbar = ref(0);
 export const downloadLabel = ref('');
 
 export const config = toRef(await getConfig());
+
+function hexToRgba(hex: string, alpha: number): string {
+    const value = hex.trim().replace('#', '');
+    const full =
+        value.length === 3
+            ? value
+                  .split('')
+                  .map((char) => char + char)
+                  .join('')
+            : value;
+    if (full.length !== 6 || !/^[0-9a-fA-F]{6}$/.test(full)) {
+        return `rgba(15, 198, 194, ${alpha})`;
+    }
+    const r = parseInt(full.slice(0, 2), 16);
+    const g = parseInt(full.slice(2, 4), 16);
+    const b = parseInt(full.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+/** 应用外观设置：主题、强调色、字号、自定义 CSS。 */
+export function applyUi(cfg: Config) {
+    const ui = cfg.ui ?? {};
+    const theme = ui.theme || 'system';
+    const dark =
+        theme === 'dark' || (theme === 'system' && systemDarkMode.value);
+    document.documentElement.classList.toggle('dark', dark);
+
+    const accent = ui.accent || (dark ? '#f4d1b4' : '#0fc6c2');
+    document.documentElement.style.setProperty('--main-color', accent);
+    document.documentElement.style.setProperty(
+        '--alpha-main-color',
+        hexToRgba(accent, 0.35),
+    );
+    const size = ui.font_size ?? 13;
+    document.documentElement.style.setProperty('--font-size', `${size}px`);
+
+    let style = document.getElementById(
+        'VCMP_CUSTOM_CSS',
+    ) as HTMLStyleElement | null;
+    if (!style) {
+        style = document.createElement('style');
+        style.id = 'VCMP_CUSTOM_CSS';
+        document.head.appendChild(style);
+    }
+    style.textContent = ui.custom_css ?? '';
+}
+
+applyUi(config.value);
+
 watch(
     config,
     async (newConfig) => {
-        console.log('config', newConfig);
+        applyUi(newConfig);
         setConfig(newConfig);
     },
     { deep: true },
 );
 
-(() => {
-    if (systemDarkMode.value) {
-        document.documentElement.classList.add('dark');
-    }
-})();
+watch(systemDarkMode, () => applyUi(config.value));
 
 export const internetServers = ref<ServerInfo[]>([]);
 /** 本次要 ping 的服务器总数（用于进度显示） */

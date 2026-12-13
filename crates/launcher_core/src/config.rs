@@ -115,9 +115,24 @@ impl GameConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct UiConfig {
+    #[serde(skip_serializing_if = "is_empty")]
+    pub accent: Option<String>,
+    /// light / dark / system
+    #[serde(skip_serializing_if = "is_empty")]
+    pub theme: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font_size: Option<u32>,
+    #[serde(skip_serializing_if = "is_empty")]
+    pub custom_css: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Config {
     pub internet: InternetConfig,
     pub game: GameConfig,
+    #[serde(default)]
+    pub ui: UiConfig,
 }
 
 static CONFIG: OnceLock<RwLock<Config>> = OnceLock::new();

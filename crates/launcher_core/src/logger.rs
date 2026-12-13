@@ -16,6 +16,8 @@ static LOG_FILE_GUARD: OnceLock<WorkerGuard> = OnceLock::new();
 pub struct LoggerConfig {
     pub level: Level,
     pub file_log: bool,
+    /// release 默认关闭 stdout，避免从控制台启动时弹出/占用日志窗口。
+    pub console: bool,
     pub filename_suffix: String,
     pub logs_dir: String,
 }
@@ -25,6 +27,7 @@ impl Default for LoggerConfig {
         Self {
             level: Level::INFO,
             file_log: false,
+            console: cfg!(debug_assertions),
             filename_suffix: "".to_string(),
             // 跟 config/db 一起放在 exe 同目录的 .vcmp/logs 下。
             logs_dir: crate::constant::ROOT.join("logs").to_string_lossy().to_string(),
@@ -39,6 +42,10 @@ impl LoggerConfig {
 
     pub fn with_file_log(self, file_log: bool) -> Self {
         Self { file_log, ..self }
+    }
+
+    pub fn with_console(self, console: bool) -> Self {
+        Self { console, ..self }
     }
 
     pub fn with_filename_suffix(self, filename_suffix: &str) -> Self {
@@ -59,16 +66,19 @@ impl LoggerConfig {
 pub fn init(cfg: LoggerConfig) {
     let stdio = std::io::stdout.with_max_level(cfg.level);
 
-    let stdout_layer = fmt::layer()
-        .with_writer(stdio)
-        .with_line_number(true)
-        .with_thread_ids(true);
+    let stdout_layer = cfg.console.then(|| {
+        fmt::layer()
+            .with_writer(stdio)
+            .with_line_number(true)
+            .with_thread_ids(true)
+    });
 
     // 初始化
     let registry = tracing_subscriber::registry().with(stdout_layer);
 
     if cfg.file_log {
         // 创建按天轮换的文件 appender
+        std::fs::create_dir_all(&cfg.logs_dir).ok();
         let file_appender = {
             RollingFileAppender::builder()
                 .filename_suffix(format!("{}.log", cfg.filename_suffix).as_str()) // 要后缀!
