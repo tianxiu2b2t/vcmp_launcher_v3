@@ -71,7 +71,11 @@
         "downloading": "Downloading…",
         "unpacking": "Unpacking…",
         "done": "Done",
-        "cancel": "Cancel"
+        "cancel": "Cancel",
+        "scanLegacy": "Scan old folders",
+        "scanning": "Scanning…",
+        "imported": "Imported {n} legacy client(s)",
+        "noneFound": "No legacy clients found"
     },
     "home": {
         "title": "Vice City Multiplayer",

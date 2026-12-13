@@ -127,3 +127,9 @@ export async function cancelDownload(echoId: string): Promise<void> {
     await invoke('cancel_download', { echoId });
 }
 
+
+export async function scanLegacyVersions(): Promise<string[]> {
+    if (isMock) return [];
+    return await invoke('scan_legacy_versions');
+}
+

@@ -223,3 +223,8 @@ pub fn save_vcmp_config(content: String) -> Result<VcmpConfigFile, String> {
     })
 }
 
+
+#[tauri::command]
+pub fn scan_legacy_versions() -> Vec<String> {
+    launcher_core::builds::import_legacy_versions()
+}

@@ -71,7 +71,11 @@
         "downloading": "正在下载…",
         "unpacking": "正在解包…",
         "done": "完成",
-        "cancel": "取消"
+        "cancel": "取消",
+        "scanLegacy": "搜索旧目录",
+        "scanning": "搜索中…",
+        "imported": "已导入 {n} 个旧客户端",
+        "noneFound": "没有找到旧客户端"
     },
     "home": {
         "title": "Vice City Multiplayer",

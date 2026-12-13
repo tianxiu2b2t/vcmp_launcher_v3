@@ -3,6 +3,9 @@
         <header class="head">
             <h3>{{ $t('versions.listTitle') }}</h3>
             <span class="spacer"></span>
+            <button class="small" :disabled="busy || scanning" @click="scanLegacy">
+                {{ scanning ? $t('versions.scanning') : $t('versions.scanLegacy') }}
+            </button>
             <button class="small" :disabled="busy || !missing.length" @click="downloadAll">
                 {{ $t('versions.downloadAll') }}
             </button>
@@ -54,6 +57,7 @@
             </button>
         </div>
         <p v-if="downloadError" class="error">{{ downloadError }}</p>
+        <p v-if="scanMessage" class="scan-result">{{ scanMessage }}</p>
         <p class="hint">{{ $t('versions.hint') }}</p>
     </section>
 </template>
@@ -67,6 +71,7 @@ import {
     downloadVersion,
     errorMessage,
     getRandomObjectId,
+    scanLegacyVersions,
 } from '../bridge';
 import {
     downloadLabel,
@@ -81,6 +86,8 @@ import type { VersionStatus } from '../types';
 const { t } = useI18n();
 
 const busy = ref(false);
+const scanning = ref(false);
+const scanMessage = ref('');
 const cancelling = ref(false);
 const currentEcho = ref('');
 const statusText = ref('');
@@ -135,6 +142,24 @@ async function cancelCurrent() {
         await cancelDownload(currentEcho.value);
     } finally {
         cancelling.value = false;
+    }
+}
+
+async function scanLegacy() {
+    if (scanning.value) return;
+    scanning.value = true;
+    downloadError.value = '';
+    scanMessage.value = '';
+    try {
+        const imported = await scanLegacyVersions();
+        await refreshVersions();
+        scanMessage.value = imported.length
+            ? t('versions.imported', { n: imported.length })
+            : t('versions.noneFound');
+    } catch (error) {
+        downloadError.value = errorMessage(error);
+    } finally {
+        scanning.value = false;
     }
 }
 
@@ -287,3 +312,10 @@ button {
 }
 </style>
 
+<style scoped>
+.scan-result {
+    margin: 6px 0 0;
+    font-size: 11px;
+    color: var(--main-color);
+}
+</style>

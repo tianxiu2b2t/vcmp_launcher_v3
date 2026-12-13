@@ -164,3 +164,98 @@ mod tests {
         assert!(find_by_build_id("DEADBEEF").is_none());
     }
 }
+
+/// 扫描旧版启动器 / 旧 VC:MP 目录里的客户端资源，复制到 `.vcmp/versions`。
+/// 返回本次新导入的版本名。
+pub fn import_legacy_versions() -> Vec<String> {
+    use std::path::{Path, PathBuf};
+
+    fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+        std::fs::create_dir_all(to)?;
+        for entry in std::fs::read_dir(from)? {
+            let entry = entry?;
+            let target = to.join(entry.file_name());
+            if entry.path().is_dir() {
+                copy_dir(&entry.path(), &target)?;
+            } else {
+                std::fs::copy(entry.path(), &target)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn roots() -> Vec<PathBuf> {
+        let mut roots = Vec::new();
+        if let Some(exe_dir) = crate::constant::ROOT.parent() {
+            roots.push(exe_dir.join("appdata").join("versions"));
+            if let Some(parent) = exe_dir.parent() {
+                roots.push(parent.join("appdata").join("versions"));
+                if let Ok(entries) = std::fs::read_dir(parent) {
+                    for entry in entries.flatten() {
+                        let candidate = entry.path().join("appdata").join("versions");
+                        if candidate.is_dir() {
+                            roots.push(candidate);
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(game_dir) = crate::config::get_config().game.game_dir() {
+            let vcmp = game_dir.join("VCMP");
+            if let Ok(entries) = std::fs::read_dir(&vcmp) {
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    if path.is_dir()
+                        && (path.join("vcmp-game.dll").exists()
+                            || path.join("version.txt").exists())
+                    {
+                        roots.push(path);
+                    }
+                }
+            }
+        }
+        roots
+    }
+
+    let mut imported = Vec::new();
+    for root in roots() {
+        let entries = match std::fs::read_dir(&root) {
+            Ok(entries) => entries,
+            Err(_) => continue,
+        };
+        for entry in entries.flatten() {
+            let source = entry.path();
+            if !source.is_dir() {
+                continue;
+            }
+            let dir_name = entry.file_name().to_string_lossy().to_string();
+            if dir_name.starts_with('.') {
+                continue;
+            }
+            let build_id = std::fs::read_to_string(source.join("version.txt"))
+                .map(|text| text.trim().to_string())
+                .unwrap_or_default();
+            let version = find_by_build_id(&build_id)
+                .map(|info| info.version.to_string())
+                .or_else(|| find(&dir_name).map(|info| info.version.to_string()))
+                .unwrap_or_else(|| dir_name.clone());
+            if version.is_empty() {
+                continue;
+            }
+            let target = VERSIONS.join(&version);
+            if target.exists() {
+                continue;
+            }
+            if !source.join("version.txt").exists() && !source.join("vcmp-game.dll").exists() {
+                continue;
+            }
+            if copy_dir(&source, &target).is_ok()
+                && !imported.iter().any(|item| item == &version)
+            {
+                imported.push(version);
+            }
+        }
+    }
+    imported
+}
+
