@@ -121,3 +121,9 @@ export async function saveVcmpConfig(content: string): Promise<VcmpConfigFile> {
     return await invoke('save_vcmp_config', { content });
 }
 
+
+export async function cancelDownload(echoId: string): Promise<void> {
+    if (isMock) return;
+    await invoke('cancel_download', { echoId });
+}
+

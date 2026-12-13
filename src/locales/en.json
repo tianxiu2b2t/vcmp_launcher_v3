@@ -70,7 +70,8 @@
         "hint": "Joining a server picks the matching client automatically; download in advance or in bulk here.",
         "downloading": "Downloading…",
         "unpacking": "Unpacking…",
-        "done": "Done"
+        "done": "Done",
+        "cancel": "Cancel"
     },
     "home": {
         "title": "Vice City Multiplayer",

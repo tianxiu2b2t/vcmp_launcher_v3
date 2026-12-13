@@ -70,7 +70,8 @@
         "hint": "加入服务器时会按服务器版本自动选择客户端；也可以在这里提前下载或批量下载。",
         "downloading": "正在下载…",
         "unpacking": "正在解包…",
-        "done": "完成"
+        "done": "完成",
+        "cancel": "取消"
     },
     "home": {
         "title": "Vice City Multiplayer",

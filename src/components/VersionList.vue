@@ -49,6 +49,9 @@
         <div v-if="busy" class="progress">
             <span>{{ statusText }}</span>
             <span class="mono">{{ Math.round(percent) }}%</span>
+            <button class="small danger" :disabled="cancelling" @click="cancelCurrent">
+                {{ $t('versions.cancel') }}
+            </button>
         </div>
         <p v-if="downloadError" class="error">{{ downloadError }}</p>
         <p class="hint">{{ $t('versions.hint') }}</p>
@@ -59,7 +62,12 @@
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { listen } from '../events';
-import { downloadVersion, errorMessage, getRandomObjectId } from '../bridge';
+import {
+    cancelDownload,
+    downloadVersion,
+    errorMessage,
+    getRandomObjectId,
+} from '../bridge';
 import {
     downloadLabel,
     progressbar,
@@ -73,6 +81,8 @@ import type { VersionStatus } from '../types';
 const { t } = useI18n();
 
 const busy = ref(false);
+const cancelling = ref(false);
+const currentEcho = ref('');
 const statusText = ref('');
 const percent = ref(0);
 const downloadError = ref('');
@@ -96,6 +106,7 @@ function statusLabel(status: string) {
 
 async function runDownload(version: string): Promise<void> {
     const echoId = await getRandomObjectId();
+    currentEcho.value = echoId;
     progressbar.value = 0;
     downloadLabel.value = t('versions.downloading') + ' ' + version;
     const unlisten = await listen<{ status: string; progress: number }>(
@@ -111,8 +122,19 @@ async function runDownload(version: string): Promise<void> {
         await downloadVersion(version, echoId);
     } finally {
         unlisten();
+        currentEcho.value = '';
         progressbar.value = 0;
         downloadLabel.value = '';
+    }
+}
+
+async function cancelCurrent() {
+    if (!currentEcho.value) return;
+    cancelling.value = true;
+    try {
+        await cancelDownload(currentEcho.value);
+    } finally {
+        cancelling.value = false;
     }
 }
 

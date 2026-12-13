@@ -28,6 +28,7 @@ pub async fn run() -> tauri::Result<()> {
             bridge::list_versions,
             bridge::list_installed_versions,
             bridge::download_version,
+            bridge::cancel_download,
             bridge::random_object_id,
             bridge::list_favourites,
             bridge::add_favourite,

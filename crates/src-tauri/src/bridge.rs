@@ -1,6 +1,12 @@
 // use launcher_core::config::Config;
 
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex, OnceLock},
+};
+
 use launcher_core::models::{Server, ServerInfo};
+use tokio::sync::Notify;
 use tauri::AppHandle;
 
 use crate::{state::TauriProgressbar, utils::object_id};
@@ -53,22 +59,59 @@ pub fn list_installed_versions() -> Vec<launcher_core::builds::InstalledVersion>
     launcher_core::builds::installed()
 }
 
+static DOWNLOAD_CANCELS: OnceLock<Mutex<HashMap<String, Arc<Notify>>>> = OnceLock::new();
+
+fn download_cancels() -> &'static Mutex<HashMap<String, Arc<Notify>>> {
+    DOWNLOAD_CANCELS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// 取消一个正在进行的下载（由前端在进度旁点“取消”触发）。
+#[tauri::command]
+pub fn cancel_download(echo_id: String) {
+    if let Some(notify) = download_cancels()
+        .lock()
+        .ok()
+        .and_then(|mut map| map.remove(&echo_id))
+    {
+        notify.notify_one();
+    }
+}
+
 #[tauri::command]
 pub async fn download_version(
     app_handle: AppHandle,
     version: &str,
     echo_id: &str,
 ) -> tauri::Result<launcher_core::builds::InstalledVersion> {
+    let notify = Arc::new(Notify::new());
+    if let Ok(mut map) = download_cancels().lock() {
+        map.insert(echo_id.to_string(), notify.clone());
+    }
+
     let mut progressbar = TauriProgressbar::new(echo_id.to_string(), app_handle);
     progressbar.set_status("Downloading");
-    let data = launcher_core::resource::download_archive(version, Some(&mut progressbar))
-        .await
-        .map_err(anyhow::Error::new)?;
-    progressbar.set_status("Unpacking");
-    let installed = launcher_core::resource::install_archive(version, &data)
-        .map_err(anyhow::Error::new)?;
-    progressbar.set_status("Done");
-    Ok(installed)
+
+    let download = async {
+        let data = launcher_core::resource::download_archive(version, Some(&mut progressbar))
+            .await
+            .map_err(anyhow::Error::new)?;
+        progressbar.set_status("Unpacking");
+        let installed = launcher_core::resource::install_archive(version, &data)
+            .map_err(anyhow::Error::new)?;
+        progressbar.set_status("Done");
+        Ok::<_, anyhow::Error>(installed)
+    };
+    tokio::pin!(download);
+
+    let result = tokio::select! {
+        res = &mut download => res,
+        _ = notify.notified() => Err(anyhow::anyhow!("已取消")),
+    };
+
+    if let Ok(mut map) = download_cancels().lock() {
+        map.remove(echo_id);
+    }
+    Ok(result?)
 }
 
 #[tauri::command]

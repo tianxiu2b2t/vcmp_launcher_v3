@@ -28,6 +28,9 @@
                 <div v-if="downloading" class="progress">
                     <span>{{ statusText }}</span>
                     <span class="mono">{{ Math.round(percent) }}%</span>
+                    <button class="ghost small" @click="cancelClientDownload">
+                        {{ $t('versions.cancel') }}
+                    </button>
                 </div>
             </template>
 
@@ -64,6 +67,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { listen } from '../events';
 import {
+    cancelDownload,
     downloadVersion,
     errorMessage,
     getRandomObjectId,
@@ -86,6 +90,7 @@ const password = ref('');
 const launching = ref(false);
 const launched = ref(false);
 const downloading = ref(false);
+const currentEcho = ref('');
 const percent = ref(0);
 const statusText = ref('');
 const error = ref('');
@@ -125,6 +130,7 @@ async function downloadClient() {
     statusText.value = t('versions.downloading');
 
     const echoId = await getRandomObjectId();
+    currentEcho.value = echoId;
     downloadLabel.value = t('versions.downloading') + ' ' + targetVersion.value;
     progressbar.value = 0;
     const unlisten = await listen<{ status: string; progress: number }>(
@@ -143,11 +149,17 @@ async function downloadClient() {
         error.value = errorMessage(reason);
     } finally {
         unlisten();
+        currentEcho.value = '';
         downloading.value = false;
         percent.value = 0;
         progressbar.value = 0;
         downloadLabel.value = '';
     }
+}
+
+async function cancelClientDownload() {
+    if (!currentEcho.value) return;
+    await cancelDownload(currentEcho.value);
 }
 
 async function launchGame() {
