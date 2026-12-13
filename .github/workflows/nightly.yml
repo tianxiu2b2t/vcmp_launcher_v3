@@ -45,6 +45,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ". -> target"
+          # 让 main CI / nightly / release 共用同一份 Windows 编译缓存。
+          shared-key: vcmp-windows
+          cache-on-failure: true
 
       - uses: ilammy/setup-nasm@v1
 
