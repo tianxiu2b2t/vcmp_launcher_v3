@@ -1,0 +1,106 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  windows-release:
+    name: Windows stable release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.8.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: i686-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - uses: ilammy/setup-nasm@v1
+
+      - name: Compute version and release notes
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+          $conf = Get-Content crates/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $conf.version = $version
+          $conf | ConvertTo-Json -Depth 20 | Set-Content crates/src-tauri/tauri.conf.json -Encoding utf8
+
+          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+          $pkg.version = $version
+          $pkg | ConvertTo-Json -Depth 20 | Set-Content package.json -Encoding utf8
+
+          $previous = @(git tag --sort=-creatordate | Where-Object { $_ -like 'v*' -and $_ -ne $env:GITHUB_REF_NAME })
+          $range = if ($previous.Count -ge 1) { "$($previous[0])..HEAD" } else { "HEAD" }
+          $changes = (git log --pretty=format:"- %s (%h)" -n 40 $range) -join "`n"
+          if (-not $changes) { $changes = "- No changes." }
+          $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm')
+          $body = "Stable release v$version`nCommit: $env:GITHUB_SHA`nBuilt: $stamp UTC`n`n### Changes`n$changes`n`nFull changelog: https://github.com/tianxiu2b2t/vcmp_launcher_v3/blob/main/CHANGELOG.md"
+          Set-Content release-notes.md $body -Encoding utf8
+
+      - name: Build vcmp_core (i686)
+        run: cargo build -p vcmp_core --release --target i686-pc-windows-msvc --locked
+
+      - name: Stage vcmp_core for embedding
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build | Out-Null
+          Copy-Item target/i686-pc-windows-msvc/release/vcmp_core.exe build/vcmp_core.exe
+
+      - name: Test launcher_core
+        run: cargo test -p launcher_core --locked
+
+      - name: Build Tauri app (no bundle)
+        run: pnpm tauri build --no-bundle
+
+      - name: Prepare versioned artifacts
+        shell: pwsh
+        run: |
+          $version = $env:VERSION
+          Copy-Item target/release/vcmp_launcher.exe "vcmp_launcher-$version.exe"
+          Copy-Item build/vcmp_core.exe "vcmp_core-$version.exe"
+
+      - name: Publish stable release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: v${{ env.VERSION }}
+          prerelease: false
+          make_latest: true
+          body_path: release-notes.md
+          files: |
+            vcmp_launcher-${{ env.VERSION }}.exe
+            vcmp_core-${{ env.VERSION }}.exe
+            CHANGELOG.md
