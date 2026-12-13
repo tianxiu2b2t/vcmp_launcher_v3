@@ -36,7 +36,9 @@
         "settings": "设置",
         "addFavourite": "加入收藏",
         "removeFavourite": "取消收藏",
-        "offline": "离线"
+        "offline": "离线",
+        "edit": "编辑地址",
+        "deleteSelected": "删除选中（{n}）"
     },
     "add": {
         "title": "添加服务器",
@@ -128,5 +130,9 @@
     "window": {
         "minimize": "最小化",
         "close": "关闭"
+    },
+    "edit": {
+        "title": "编辑收藏",
+        "save": "保存"
     }
 }

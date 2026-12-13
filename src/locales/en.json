@@ -36,7 +36,9 @@
         "settings": "Settings",
         "addFavourite": "Add to favourites",
         "removeFavourite": "Remove from favourites",
-        "offline": "Offline"
+        "offline": "Offline",
+        "edit": "Edit address",
+        "deleteSelected": "Delete selected ({n})"
     },
     "add": {
         "title": "Add Server",
@@ -128,5 +130,9 @@
     "window": {
         "minimize": "Minimize",
         "close": "Close"
+    },
+    "edit": {
+        "title": "Edit favourite",
+        "save": "Save"
     }
 }

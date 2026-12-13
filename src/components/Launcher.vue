@@ -23,6 +23,13 @@
             <template v-if="!settingsOpen && !aboutOpen">
                 <button class="tool" @click="refresh">{{ $t('browser.refresh') }}</button>
                 <button class="tool" @click="addOpen = true">{{ $t('browser.add') }}</button>
+                <button
+                    v-if="tab === 'favourites' && multiKeys.size"
+                    class="tool danger"
+                    @click="deleteSelected"
+                >
+                    {{ $t('browser.deleteSelected', { n: multiKeys.size }) }}
+                </button>
                 <button class="tool" @click="settingsOpen = true">
                     {{ $t('browser.settings') }}
                 </button>
@@ -77,9 +84,10 @@
                             :key="keyOf(server)"
                             :class="{
                                 selected: selected && keyOf(server) === keyOf(selected),
+                                multi: multiKeys.has(keyOf(server)),
                                 offline: server.offline,
                             }"
-                            @click="selected = server"
+                            @click="onRowClick(server, $event)"
                             @dblclick="join"
                             @contextmenu.prevent="openContext(server, $event)"
                         >
@@ -167,6 +175,13 @@
             :style="{ left: contextMenu.x + 'px', top: contextMenu.y + 'px' }"
             @click.stop
         >
+            <button
+                v-if="isContextFavourite"
+                class="context-item"
+                @click.stop="startEdit"
+            >
+                {{ $t('browser.edit') }}
+            </button>
             <button class="context-item" @click.stop="toggleContextFavourite">
                 {{
                     isContextFavourite
@@ -176,6 +191,12 @@
             </button>
         </div>
 
+        <EditFavouriteModal
+            v-if="editTarget"
+            :server="editTarget"
+            @close="editTarget = null"
+            @saved="onFavouriteEdited"
+        />
         <SettingsPage v-if="settingsOpen" @close="settingsOpen = false" />
         <AboutPage v-if="aboutOpen" @close="aboutOpen = false" />
         <AddServerModal
@@ -213,6 +234,7 @@ import AddServerModal from './AddServerModal.vue';
 import JoinDialog from './JoinDialog.vue';
 import SettingsPage from './SettingsPage.vue';
 import AboutPage from './AboutPage.vue';
+import EditFavouriteModal from './EditFavouriteModal.vue';
 
 type Tab = 'favourites' | 'internet' | 'official' | 'history';
 type SortKey = 'arrival' | 'name' | 'ping' | 'players' | 'version' | 'mode';
@@ -235,6 +257,8 @@ const joinTarget = ref<ServerInfo | null>(null);
 const settingsOpen = ref(false);
 const aboutOpen = ref(false);
 const contextMenu = ref<{ x: number; y: number; server: ServerInfo } | null>(null);
+const multiKeys = ref<Set<string>>(new Set());
+const editTarget = ref<ServerInfo | null>(null);
 const addOpen = ref(false);
 const sortKey = ref<SortKey>('arrival');
 const sortAsc = ref(true);
@@ -328,6 +352,7 @@ watch(rows, (list) => {
 });
 
 watch(tab, (value) => {
+    multiKeys.value.clear();
     if (value === 'favourites' && !favourites.value.length) loadFavourites();
     if (value === 'history' && !history.value.length) loadHistory();
 });
@@ -341,6 +366,7 @@ async function loadFavourites() {
     loading.value = true;
     error.value = '';
     favourites.value = [];
+    multiKeys.value.clear();
     try {
         const saved = await listFavourites();
         favouriteKeys.value = new Set(
@@ -436,6 +462,52 @@ function join() {
     if (selected.value && !selected.value.offline) {
         joinTarget.value = selected.value;
     }
+}
+
+function onRowClick(server: ServerInfo, event: MouseEvent) {
+    selected.value = server;
+    if (tab.value !== 'favourites') {
+        multiKeys.value.clear();
+        return;
+    }
+    const key = keyOf(server);
+    if (event.ctrlKey || event.metaKey) {
+        const next = new Set(multiKeys.value);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
+        multiKeys.value = next;
+    } else {
+        multiKeys.value = new Set([key]);
+    }
+}
+
+async function deleteSelected() {
+    if (!multiKeys.value.size) return;
+    const keys = new Set(multiKeys.value);
+    const targets = favourites.value.filter((item) => keys.has(keyOf(item)));
+    multiKeys.value = new Set();
+    try {
+        for (const target of targets) {
+            await removeFavourite(target.server);
+        }
+        if (selected.value && keys.has(keyOf(selected.value))) {
+            selected.value = null;
+        }
+        await loadFavourites();
+    } catch (reason) {
+        error.value = errorMessage(reason);
+    }
+}
+
+function startEdit() {
+    if (selected.value && favouriteKeys.value.has(keyOf(selected.value))) {
+        editTarget.value = selected.value;
+    }
+    contextMenu.value = null;
+}
+
+function onFavouriteEdited() {
+    loadFavourites();
 }
 
 const isContextFavourite = computed(() =>
@@ -1059,6 +1131,21 @@ table.servers {
 }
 .context-item:hover {
     background: color-mix(in srgb, var(--main-color) 16%, transparent);
+}
+</style>
+
+
+<style scoped>
+.servers tbody tr.multi {
+    background: color-mix(in srgb, var(--main-color) 10%, transparent);
+    box-shadow: inset 3px 0 0 var(--main-color);
+}
+.tool.danger {
+    color: #e5484d;
+    border-color: color-mix(in srgb, #e5484d 45%, transparent);
+}
+.tool.danger:hover:not(:disabled) {
+    background: color-mix(in srgb, #e5484d 14%, transparent);
 }
 </style>
 
