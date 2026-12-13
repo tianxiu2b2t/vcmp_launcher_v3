@@ -1,5 +1,5 @@
 <template>
-    <div class="launcher">
+    <div class="launcher" @click="contextMenu = null">
         <header class="titlebar" data-tauri-drag-region @mousedown="startDrag">
             <span class="brand" data-tauri-drag-region>{{ $t('common.application_name') }}</span>
             <span v-if="settingsOpen || aboutOpen" class="page-label">
@@ -81,6 +81,7 @@
                             }"
                             @click="selected = server"
                             @dblclick="join"
+                            @contextmenu.prevent="openContext(server, $event)"
                         >
                             <td class="col-name">
                                 <span v-if="server.password" class="lock">🔒</span>
@@ -160,6 +161,21 @@
             :server="joinTarget"
             @close="joinTarget = null"
         />
+        <div
+            v-if="contextMenu"
+            class="context-menu"
+            :style="{ left: contextMenu.x + 'px', top: contextMenu.y + 'px' }"
+            @click.stop
+        >
+            <button class="context-item" @click.stop="toggleContextFavourite">
+                {{
+                    isContextFavourite
+                        ? $t('browser.removeFavourite')
+                        : $t('browser.addFavourite')
+                }}
+            </button>
+        </div>
+
         <SettingsPage v-if="settingsOpen" @close="settingsOpen = false" />
         <AboutPage v-if="aboutOpen" @close="aboutOpen = false" />
         <AddServerModal
@@ -218,6 +234,7 @@ const selected = ref<ServerInfo | null>(null);
 const joinTarget = ref<ServerInfo | null>(null);
 const settingsOpen = ref(false);
 const aboutOpen = ref(false);
+const contextMenu = ref<{ x: number; y: number; server: ServerInfo } | null>(null);
 const addOpen = ref(false);
 const sortKey = ref<SortKey>('arrival');
 const sortAsc = ref(true);
@@ -418,6 +435,39 @@ async function toggleFavourite() {
 function join() {
     if (selected.value && !selected.value.offline) {
         joinTarget.value = selected.value;
+    }
+}
+
+const isContextFavourite = computed(() =>
+    contextMenu.value
+        ? favouriteKeys.value.has(keyOf(contextMenu.value.server))
+        : false,
+);
+
+function openContext(server: ServerInfo, event: MouseEvent) {
+    selected.value = server;
+    contextMenu.value = {
+        x: Math.min(event.clientX, window.innerWidth - 190),
+        y: Math.min(event.clientY, window.innerHeight - 60),
+        server,
+    };
+}
+
+async function toggleContextFavourite() {
+    const target = contextMenu.value;
+    if (!target) return;
+    const server = target.server.server;
+    const key = keyOf(target.server);
+    contextMenu.value = null;
+    try {
+        if (favouriteKeys.value.has(key)) {
+            await removeFavourite(server);
+        } else {
+            await addFavourite(server);
+        }
+        await loadFavourites();
+    } catch (reason) {
+        error.value = errorMessage(reason);
     }
 }
 
@@ -982,6 +1032,33 @@ table.servers {
     border: 1px solid currentColor;
     font-size: 10px;
     opacity: 0.8;
+}
+</style>
+
+
+<style scoped>
+.context-menu {
+    position: fixed;
+    z-index: 50;
+    min-width: 170px;
+    padding: 4px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--main-color) 6%, var(--bg-color));
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+.context-item {
+    width: 100%;
+    text-align: left;
+    padding: 7px 10px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--color);
+    font-size: 13px;
+    cursor: pointer;
+}
+.context-item:hover {
+    background: color-mix(in srgb, var(--main-color) 16%, transparent);
 }
 </style>
 
