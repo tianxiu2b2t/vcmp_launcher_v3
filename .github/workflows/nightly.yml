@@ -96,6 +96,16 @@ jobs:
           git tag -f nightly $env:GITHUB_SHA
           git push -f origin nightly
 
+      - name: Remove legacy unversioned assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete-asset nightly vcmp_launcher.exe --yes
+          if ($LASTEXITCODE -ne 0) { Write-Output "no legacy launcher asset" }
+          gh release delete-asset nightly vcmp_core.exe --yes
+          if ($LASTEXITCODE -ne 0) { Write-Output "no legacy core asset" }
+
       - name: Publish nightly release
         uses: softprops/action-gh-release@v2
         with:
@@ -107,3 +117,4 @@ jobs:
           files: |
             vcmp_launcher-${{ env.VERSION }}.exe
             vcmp_core-${{ env.VERSION }}.exe
+            CHANGELOG.md
