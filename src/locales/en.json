@@ -134,7 +134,9 @@
         "vcmpReload": "Reload",
         "vcmpSave": "Save",
         "vcmpSaved": "Saved",
-        "vcmpHint": "Located at <GTA:VC>VCMP\u0004beta\u000bcmp_config.txt. Edit key/value lines directly."
+        "vcmpHint": "Located at <GTA:VC>VCMP\u0004beta\u000bcmp_config.txt. Edit key/value lines directly.",
+        "vcmpAutoPath": "Custom path (empty = auto detect)",
+        "vcmpAuto": "Auto"
     },
     "about": {
         "title": "About",

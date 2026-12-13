@@ -62,6 +62,21 @@
 
             <section class="card">
                 <h3>{{ $t('settings.vcmpTitle') }}</h3>
+                <div class="vcmp-pathrow">
+                    <input
+                        v-model="config.game.vcmp_config"
+                        class="mono"
+                        type="text"
+                        :placeholder="$t('settings.vcmpAutoPath')"
+                        @change="loadVcmp"
+                    />
+                    <button class="small" @click="browseVcmp">
+                        {{ $t('settings.browse') }}
+                    </button>
+                    <button class="small" @click="clearVcmpPath">
+                        {{ $t('settings.vcmpAuto') }}
+                    </button>
+                </div>
                 <p class="vcmp-path mono">
                     {{ vcmpPath || $t('settings.vcmpNoPath') }}
                 </p>
@@ -176,6 +191,7 @@ import { config } from '../constants';
 import {
     errorMessage,
     pickGameExe,
+    pickVcmpConfig,
     readVcmpConfig,
     saveVcmpConfig,
 } from '../bridge';
@@ -195,7 +211,7 @@ async function loadVcmp() {
     vcmpError.value = '';
     vcmpStatus.value = '';
     try {
-        const file = await readVcmpConfig();
+        const file = await readVcmpConfig(config.value.game.vcmp_config);
         vcmpPath.value = file.path;
         vcmpText.value = file.content;
         vcmpExists.value = file.exists;
@@ -204,12 +220,28 @@ async function loadVcmp() {
     }
 }
 
+async function browseVcmp() {
+    const selected = await pickVcmpConfig();
+    if (selected) {
+        config.value.game.vcmp_config = selected;
+        await loadVcmp();
+    }
+}
+
+async function clearVcmpPath() {
+    config.value.game.vcmp_config = '';
+    await loadVcmp();
+}
+
 async function saveVcmp() {
     vcmpSaving.value = true;
     vcmpError.value = '';
     vcmpStatus.value = '';
     try {
-        const file = await saveVcmpConfig(vcmpText.value);
+        const file = await saveVcmpConfig(
+            vcmpText.value,
+            config.value.game.vcmp_config,
+        );
         vcmpPath.value = file.path;
         vcmpExists.value = true;
         vcmpStatus.value = t('settings.vcmpSaved');
@@ -517,3 +549,25 @@ async function browse() {
     opacity: 0.9;
 }
 </style>
+
+<style scoped>
+.vcmp-pathrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.vcmp-pathrow input {
+    flex: 1 1 auto;
+    padding: 7px 9px;
+    border-radius: 8px;
+    border: 1px solid var(--alpha-main-color);
+    background: transparent;
+    color: var(--color);
+    font-size: 12px;
+    outline: none;
+}
+.vcmp-pathrow input:focus {
+    border-color: var(--main-color);
+}
+</style>
+

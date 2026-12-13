@@ -111,14 +111,22 @@ export interface VcmpConfigFile {
     exists: boolean;
 }
 
-export async function readVcmpConfig(): Promise<VcmpConfigFile> {
+export async function readVcmpConfig(path?: string): Promise<VcmpConfigFile> {
     if (isMock) return mock.vcmpConfig();
-    return await invoke('read_vcmp_config');
+    return await invoke('read_vcmp_config', { path: path || null });
 }
 
-export async function saveVcmpConfig(content: string): Promise<VcmpConfigFile> {
+export async function saveVcmpConfig(
+    content: string,
+    path?: string,
+): Promise<VcmpConfigFile> {
     if (isMock) return mock.saveVcmpConfig(content);
-    return await invoke('save_vcmp_config', { content });
+    return await invoke('save_vcmp_config', { content, path: path || null });
+}
+
+export async function pickVcmpConfig(): Promise<string | null> {
+    if (isMock) return 'D:\\VC\\VCMP\\04beta\\vcmp_config.txt';
+    return await invoke('pick_vcmp_config');
 }
 
 

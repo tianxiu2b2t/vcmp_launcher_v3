@@ -169,7 +169,14 @@ pub struct VcmpConfigFile {
     pub exists: bool,
 }
 
-fn vcmp_config_path() -> Result<std::path::PathBuf, String> {
+fn vcmp_config_path(custom: Option<&str>) -> Result<std::path::PathBuf, String> {
+    if let Some(path) = custom {
+        let path = path.trim();
+        if !path.is_empty() {
+            return Ok(std::path::PathBuf::from(path));
+        }
+    }
+
     let mut candidates = Vec::new();
 
     // 旧版 VC:MP 客户端把配置放在 %APPDATA%\VCMP\<version>\。
@@ -207,8 +214,8 @@ fn vcmp_config_path() -> Result<std::path::PathBuf, String> {
 
 /// 读取 \VCMP\04beta\vcmp_config.txt（找不到时自动尝试 VCMP 下其他版本目录）。
 #[tauri::command]
-pub fn read_vcmp_config() -> Result<VcmpConfigFile, String> {
-    let path = vcmp_config_path()?;
+pub fn read_vcmp_config(path: Option<String>) -> Result<VcmpConfigFile, String> {
+    let path = vcmp_config_path(path.as_deref())?;
     let exists = path.exists();
     let content = if exists {
         std::fs::read_to_string(&path).map_err(|error| error.to_string())?
@@ -224,8 +231,11 @@ pub fn read_vcmp_config() -> Result<VcmpConfigFile, String> {
 
 /// 保存 VC:MP 客户端配置（文件不存在时创建）。
 #[tauri::command]
-pub fn save_vcmp_config(content: String) -> Result<VcmpConfigFile, String> {
-    let path = vcmp_config_path()?;
+pub fn save_vcmp_config(
+    content: String,
+    path: Option<String>,
+) -> Result<VcmpConfigFile, String> {
+    let path = vcmp_config_path(path.as_deref())?;
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
@@ -242,3 +252,16 @@ pub fn save_vcmp_config(content: String) -> Result<VcmpConfigFile, String> {
 pub fn scan_legacy_versions() -> Vec<String> {
     launcher_core::builds::import_legacy_versions()
 }
+
+#[tauri::command]
+pub async fn pick_vcmp_config(app: tauri::AppHandle) -> Option<String> {
+    use tauri_plugin_dialog::DialogExt;
+
+    app.dialog()
+        .file()
+        .add_filter("VC:MP config", &["txt", "ini"])
+        .blocking_pick_file()
+        .and_then(|path| path.into_path().ok())
+        .map(|path| path.to_string_lossy().to_string())
+}
+

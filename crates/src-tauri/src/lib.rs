@@ -42,6 +42,7 @@ pub async fn run() -> tauri::Result<()> {
             bridge::remove_favourite,
             bridge::list_history,
             bridge::read_vcmp_config,
+            bridge::pick_vcmp_config,
             bridge::save_vcmp_config,
             bridge::launch
         ])

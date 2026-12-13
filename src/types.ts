@@ -2,6 +2,7 @@ export interface GameConfig {
     username?: string;
     game_exe?: string;
     profiles?: string[];
+    vcmp_config?: string;
 }
 
 export interface InternetConfig {
