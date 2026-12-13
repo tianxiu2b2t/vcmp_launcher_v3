@@ -80,8 +80,13 @@ pub fn init(cfg: LoggerConfig) {
         // 创建按天轮换的文件 appender
         std::fs::create_dir_all(&cfg.logs_dir).ok();
         let file_appender = {
+            // RollingFileAppender 自己会拼 `<date>.<suffix>`，suffix 不要再带前导点，
+            // 否则会得到 `2026-12-13..log` 这种双点文件名。
+            let suffix = cfg.filename_suffix.trim_start_matches('.');
+            let suffix = if suffix.is_empty() { "log" } else { suffix };
+
             RollingFileAppender::builder()
-                .filename_suffix(format!("{}.log", cfg.filename_suffix).as_str()) // 要后缀!
+                .filename_suffix(suffix)
                 .rotation(Rotation::DAILY)
                 .build(cfg.logs_dir.as_str())
                 .expect("Failed to build log file writer.")

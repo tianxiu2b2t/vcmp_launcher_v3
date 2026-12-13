@@ -1,0 +1,4 @@
+MSG: Injecting phase took 15ms.
+MSG: Base initialising phase took 94ms.
+MSG: Successfully loaded San Andreas vehicle texture dictionary.
+MSG: World initialising phase took 15ms.
