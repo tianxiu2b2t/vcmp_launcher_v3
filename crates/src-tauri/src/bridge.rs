@@ -178,11 +178,14 @@ fn vcmp_config_path(custom: Option<&str>) -> Result<std::path::PathBuf, String> 
     }
 
     let mut candidates = Vec::new();
+    let mut default_path = None;
 
-    // 旧版 VC:MP 客户端把配置放在 %APPDATA%\VCMP\<version>\。
-    if let Some(appdata) = std::env::var_os("APPDATA") {
-        let base = std::path::PathBuf::from(appdata).join("VCMP");
-        candidates.push(base.join("04beta").join("vcmp_config.txt"));
+    // 优先使用游戏目录下的 VCMP（便于便携安装，也不会写用户 AppData）。
+    if let Some(game_dir) = launcher_core::config::get_config().game.game_dir() {
+        let base = game_dir.join("VCMP");
+        let preferred = base.join("04beta").join("vcmp_config.txt");
+        default_path.get_or_insert(preferred.clone());
+        candidates.push(preferred);
         if let Ok(entries) = std::fs::read_dir(&base) {
             for entry in entries.flatten() {
                 candidates.push(entry.path().join("vcmp_config.txt"));
@@ -190,10 +193,12 @@ fn vcmp_config_path(custom: Option<&str>) -> Result<std::path::PathBuf, String> 
         }
     }
 
-    // 新一些的安装也可能把 VCMP 放在游戏目录下。
-    if let Some(game_dir) = launcher_core::config::get_config().game.game_dir() {
-        let base = game_dir.join("VCMP");
-        candidates.push(base.join("04beta").join("vcmp_config.txt"));
+    // 旧版客户端可能已经把配置写在 %APPDATA%\VCMP\<version>\，作为回退。
+    if let Some(appdata) = std::env::var_os("APPDATA") {
+        let base = std::path::PathBuf::from(appdata).join("VCMP");
+        let preferred = base.join("04beta").join("vcmp_config.txt");
+        default_path.get_or_insert(preferred.clone());
+        candidates.push(preferred);
         if let Ok(entries) = std::fs::read_dir(&base) {
             for entry in entries.flatten() {
                 candidates.push(entry.path().join("vcmp_config.txt"));
@@ -206,9 +211,8 @@ fn vcmp_config_path(custom: Option<&str>) -> Result<std::path::PathBuf, String> 
             return Ok(candidate.clone());
         }
     }
-    candidates
-        .into_iter()
-        .next()
+    default_path
+        .or_else(|| candidates.into_iter().next())
         .ok_or_else(|| "找不到 VC:MP 配置目录".to_string())
 }
 
