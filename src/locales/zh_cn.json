@@ -122,7 +122,14 @@
         "reset": "恢复默认",
         "fontSize": "字号",
         "customCss": "自定义 CSS",
-        "customCssHint": "可选，追加到启动器样式"
+        "customCssHint": "可选，追加到启动器样式",
+        "vcmpTitle": "VC:MP 客户端配置",
+        "vcmpNoPath": "还没设置 GTA:VC 路径",
+        "vcmpMissing": "还没找到 vcmp_config.txt，保存时会创建",
+        "vcmpReload": "重新读取",
+        "vcmpSave": "保存",
+        "vcmpSaved": "已保存",
+        "vcmpHint": "路径为 <GTA:VC>VCMP\u0004beta\u000bcmp_config.txt，直接编辑 key/value 行。"
     },
     "about": {
         "title": "关于",

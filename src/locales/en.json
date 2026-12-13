@@ -122,7 +122,14 @@
         "reset": "Reset",
         "fontSize": "Font size",
         "customCss": "Custom CSS",
-        "customCssHint": "Optional CSS applied to the launcher"
+        "customCssHint": "Optional CSS applied to the launcher",
+        "vcmpTitle": "VC:MP client config",
+        "vcmpNoPath": "GTA:VC path is not set",
+        "vcmpMissing": "vcmp_config.txt not found yet; saving will create it",
+        "vcmpReload": "Reload",
+        "vcmpSave": "Save",
+        "vcmpSaved": "Saved",
+        "vcmpHint": "Located at <GTA:VC>VCMP\u0004beta\u000bcmp_config.txt. Edit key/value lines directly."
     },
     "about": {
         "title": "About",

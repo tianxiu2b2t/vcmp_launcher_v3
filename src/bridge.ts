@@ -104,3 +104,20 @@ export async function launch(
     if (isMock) return 4242;
     return await invoke('launch', { server, version, password });
 }
+
+export interface VcmpConfigFile {
+    path: string;
+    content: string;
+    exists: boolean;
+}
+
+export async function readVcmpConfig(): Promise<VcmpConfigFile> {
+    if (isMock) return mock.vcmpConfig();
+    return await invoke('read_vcmp_config');
+}
+
+export async function saveVcmpConfig(content: string): Promise<VcmpConfigFile> {
+    if (isMock) return mock.saveVcmpConfig(content);
+    return await invoke('save_vcmp_config', { content });
+}
+

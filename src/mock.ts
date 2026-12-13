@@ -130,3 +130,26 @@ export async function download(version: string): Promise<InstalledVersion> {
         path: 'D:\\develop_workspaces\\vcmp_launcher_v3\\target\\release\\.vcmp\\versions\\' + version,
     };
 }
+
+export function vcmpConfig() {
+    return {
+        path: 'D:\\VC\\VCMP\\04beta\\vcmp_config.txt',
+        content:
+            'game_antialias 0\n' +
+            'game_windowed 1\n' +
+            'con_fontname Verdana\n' +
+            'con_numoflines 30\n' +
+            'scb_fillcolour 77000000\n' +
+            'cfg_version 4\n',
+        exists: true,
+    };
+}
+
+export function saveVcmpConfig(content: string) {
+    return {
+        path: 'D:\\VC\\VCMP\\04beta\\vcmp_config.txt',
+        content,
+        exists: true,
+    };
+}
+

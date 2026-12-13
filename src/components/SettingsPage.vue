@@ -61,6 +61,38 @@
             </section>
 
             <section class="card">
+                <h3>{{ $t('settings.vcmpTitle') }}</h3>
+                <p class="vcmp-path mono">
+                    {{ vcmpPath || $t('settings.vcmpNoPath') }}
+                </p>
+                <textarea
+                    v-model="vcmpText"
+                    class="vcmp-editor mono"
+                    rows="10"
+                    spellcheck="false"
+                    :placeholder="$t('settings.vcmpMissing')"
+                ></textarea>
+                <div class="vcmp-actions">
+                    <button class="small" :disabled="vcmpSaving" @click="loadVcmp">
+                        {{ $t('settings.vcmpReload') }}
+                    </button>
+                    <button
+                        class="primary"
+                        :disabled="vcmpSaving"
+                        @click="saveVcmp"
+                    >
+                        {{ $t('settings.vcmpSave') }}
+                    </button>
+                    <span v-if="vcmpStatus" class="ok">{{ vcmpStatus }}</span>
+                    <span v-if="vcmpError" class="error">{{ vcmpError }}</span>
+                </div>
+                <p v-if="!vcmpExists" class="vcmp-hint warn">
+                    {{ $t('settings.vcmpMissing') }}
+                </p>
+                <p v-else class="vcmp-hint">{{ $t('settings.vcmpHint') }}</p>
+            </section>
+
+            <section class="card">
                 <h3>{{ $t('settings.game') }}</h3>
 
                 <label class="row">
@@ -138,13 +170,55 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import VersionList from './VersionList.vue';
 import { config } from '../constants';
-import { pickGameExe } from '../bridge';
+import {
+    errorMessage,
+    pickGameExe,
+    readVcmpConfig,
+    saveVcmpConfig,
+} from '../bridge';
 
 const emit = defineEmits<{ (event: 'close'): void }>();
+const { t } = useI18n();
 const newProfile = ref('');
 const presets = ['#0fc6c2', '#4f7cff', '#b45cff', '#ff9f43', '#ff5c8a', '#37c978'];
+const vcmpPath = ref('');
+const vcmpText = ref('');
+const vcmpExists = ref(true);
+const vcmpSaving = ref(false);
+const vcmpStatus = ref('');
+const vcmpError = ref('');
+
+async function loadVcmp() {
+    vcmpError.value = '';
+    vcmpStatus.value = '';
+    try {
+        const file = await readVcmpConfig();
+        vcmpPath.value = file.path;
+        vcmpText.value = file.content;
+        vcmpExists.value = file.exists;
+    } catch (reason) {
+        vcmpError.value = errorMessage(reason);
+    }
+}
+
+async function saveVcmp() {
+    vcmpSaving.value = true;
+    vcmpError.value = '';
+    vcmpStatus.value = '';
+    try {
+        const file = await saveVcmpConfig(vcmpText.value);
+        vcmpPath.value = file.path;
+        vcmpExists.value = true;
+        vcmpStatus.value = t('settings.vcmpSaved');
+    } catch (reason) {
+        vcmpError.value = errorMessage(reason);
+    } finally {
+        vcmpSaving.value = false;
+    }
+}
 
 if (!config.value.ui) {
     config.value.ui = {};
@@ -153,6 +227,7 @@ if (!config.value.ui) {
 const profiles = computed(() => config.value.game.profiles ?? []);
 
 onMounted(() => {
+    loadVcmp();
     if (!config.value.game.profiles) {
         config.value.game.profiles = config.value.game.username
             ? [config.value.game.username]
@@ -374,3 +449,71 @@ async function browse() {
 }
 </style>
 
+
+<style scoped>
+.vcmp-path {
+    margin: 0;
+    font-size: 11px;
+    opacity: 0.55;
+    word-break: break-all;
+}
+.vcmp-editor {
+    width: 100%;
+    min-height: 160px;
+    padding: 10px;
+    border-radius: 10px;
+    border: 1px solid var(--alpha-main-color);
+    background: color-mix(in srgb, var(--main-color) 3%, var(--bg-color));
+    color: var(--color);
+    font-size: 12px;
+    line-height: 1.5;
+    resize: vertical;
+    outline: none;
+}
+.vcmp-editor:focus {
+    border-color: var(--main-color);
+}
+.vcmp-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.vcmp-hint {
+    margin: 0;
+    font-size: 11px;
+    opacity: 0.5;
+}
+.primary {
+    min-height: 30px;
+    padding: 0 16px;
+    border-radius: 8px;
+    border: none;
+    background: var(--main-color);
+    color: #0b2b2a;
+    font-weight: 600;
+    font-size: 12px;
+    cursor: pointer;
+}
+.primary:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+.mono {
+    font-family: Consolas, ui-monospace, monospace;
+}
+.ok {
+    color: #2f9e44;
+    font-size: 12px;
+}
+.error {
+    color: #e5484d;
+    font-size: 12px;
+}
+</style>
+
+<style scoped>
+.warn {
+    color: #c47f00;
+    opacity: 0.9;
+}
+</style>

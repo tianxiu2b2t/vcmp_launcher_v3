@@ -99,6 +99,14 @@ impl InternetConfig {
 }
 
 impl GameConfig {
+    /// 游戏目录（不要求 exe 一定存在），用于定位 VCMP 客户端配置。
+    pub fn game_dir(&self) -> Option<PathBuf> {
+        self.game_exe
+            .as_ref()
+            .map(PathBuf::from)
+            .and_then(|path| path.parent().map(|parent| parent.to_path_buf()))
+    }
+
     pub fn get_game_exe(&self) -> Option<PathBuf> {
         self.game_exe.as_ref().map_or_else(
             || None,

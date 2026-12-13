@@ -50,6 +50,12 @@ export interface Duration {
     nanos: number;
 }
 
+export interface VcmpConfigFile {
+    path: string;
+    content: string;
+    exists: boolean;
+}
+
 export interface VersionStatus {
     version: string;
     build_id: string;

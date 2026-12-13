@@ -119,3 +119,64 @@ pub async fn launch(server: Server, version: &str, password: Option<String>) -> 
         .await;
     Ok(pid)
 }
+#[derive(serde::Serialize)]
+pub struct VcmpConfigFile {
+    pub path: String,
+    pub content: String,
+    pub exists: bool,
+}
+
+fn vcmp_config_path() -> Result<std::path::PathBuf, String> {
+    let config = launcher_core::config::get_config();
+    let game_dir = config
+        .game
+        .game_dir()
+        .ok_or_else(|| "GTA:VC 路径未设置".to_string())?;
+    let base = game_dir.join("VCMP");
+    let preferred = base.join("04beta").join("vcmp_config.txt");
+    if preferred.exists() {
+        return Ok(preferred);
+    }
+    if let Ok(entries) = std::fs::read_dir(&base) {
+        for entry in entries.flatten() {
+            let candidate = entry.path().join("vcmp_config.txt");
+            if candidate.exists() {
+                return Ok(candidate);
+            }
+        }
+    }
+    Ok(preferred)
+}
+
+/// 读取 \VCMP\04beta\vcmp_config.txt（找不到时自动尝试 VCMP 下其他版本目录）。
+#[tauri::command]
+pub fn read_vcmp_config() -> Result<VcmpConfigFile, String> {
+    let path = vcmp_config_path()?;
+    let exists = path.exists();
+    let content = if exists {
+        std::fs::read_to_string(&path).map_err(|error| error.to_string())?
+    } else {
+        String::new()
+    };
+    Ok(VcmpConfigFile {
+        path: path.to_string_lossy().to_string(),
+        content,
+        exists,
+    })
+}
+
+/// 保存 VC:MP 客户端配置（文件不存在时创建）。
+#[tauri::command]
+pub fn save_vcmp_config(content: String) -> Result<VcmpConfigFile, String> {
+    let path = vcmp_config_path()?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    std::fs::write(&path, content).map_err(|error| error.to_string())?;
+    Ok(VcmpConfigFile {
+        path: path.to_string_lossy().to_string(),
+        content: std::fs::read_to_string(&path).map_err(|error| error.to_string())?,
+        exists: true,
+    })
+}
+
