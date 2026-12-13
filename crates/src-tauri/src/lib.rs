@@ -1,6 +1,6 @@
 use std::sync::OnceLock;
 
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 pub mod bridge;
 pub mod state;
@@ -17,6 +17,12 @@ pub async fn run() -> tauri::Result<()> {
     launcher_core::launch::init();
     launcher_core::database::init_database().await;
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
