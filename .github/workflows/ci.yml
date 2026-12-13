@@ -82,6 +82,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ". -> target"
+          shared-key: vcmp-windows
+          cache-on-failure: true
 
       # reqwest 默认的 rustls 后端（aws-lc-sys）在 Windows 上需要 NASM。
       - uses: ilammy/setup-nasm@v1
