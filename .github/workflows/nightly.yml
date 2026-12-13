@@ -23,6 +23,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@v4
         with:
@@ -46,6 +48,30 @@ jobs:
 
       - uses: ilammy/setup-nasm@v1
 
+      - name: Compute nightly version and changelog
+        shell: pwsh
+        run: |
+          $date = (Get-Date).ToUniversalTime().ToString('yyyyMMdd')
+          $version = "0.1.0-nightly.$date"
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+          $conf = Get-Content crates/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $conf.version = $version
+          $conf | ConvertTo-Json -Depth 20 | Set-Content crates/src-tauri/tauri.conf.json -Encoding utf8
+
+          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+          $pkg.version = $version
+          $pkg | ConvertTo-Json -Depth 20 | Set-Content package.json -Encoding utf8
+
+          $tags = @(git tag --sort=-creatordate | Where-Object { $_ -like 'nightly-*' })
+          $range = if ($tags.Count -ge 2) { "$($tags[1])..HEAD" } else { "HEAD" }
+          $changes = (git log --pretty=format:"- %s (%h)" $range) -join "`n"
+          if (-not $changes) { $changes = "- No new commits since the previous nightly." }
+          $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm')
+          $body = "Nightly $version`nCommit: $env:GITHUB_SHA`nBuilt: $stamp UTC`n`n### Changes since previous nightly`n$changes`n`nFull changelog: https://github.com/tianxiu2b2t/vcmp_launcher_v3/blob/main/CHANGELOG.md"
+          Set-Content nightly-notes.md $body -Encoding utf8
+          Write-Output "version=$version"
+
       - name: Build vcmp_core (i686)
         run: cargo build -p vcmp_core --release --target i686-pc-windows-msvc --locked
 
@@ -61,18 +87,23 @@ jobs:
       - name: Build Tauri app (no bundle)
         run: pnpm tauri build --no-bundle
 
+      - name: Prepare versioned artifacts and move nightly tag
+        shell: pwsh
+        run: |
+          $version = $env:VERSION
+          Copy-Item target/release/vcmp_launcher.exe "vcmp_launcher-$version.exe"
+          Copy-Item build/vcmp_core.exe "vcmp_core-$version.exe"
+          git tag -f nightly $env:GITHUB_SHA
+          git push -f origin nightly
+
       - name: Publish nightly release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: nightly
-          name: Nightly build
+          name: Nightly ${{ env.VERSION }}
           prerelease: true
           make_latest: false
-          body: |
-            Automated nightly build from `${{ github.sha }}`.
-
-            - `vcmp_launcher.exe`: launcher (embeds vcmp_core and the frontend)
-            - `vcmp_core.exe`: standalone i686 injector
+          body_path: nightly-notes.md
           files: |
-            target/release/vcmp_launcher.exe
-            build/vcmp_core.exe
+            vcmp_launcher-${{ env.VERSION }}.exe
+            vcmp_core-${{ env.VERSION }}.exe

@@ -3,6 +3,33 @@
 > 记录本仓库的实际改动，**精确到时间（时区 UTC，括号内为 UTC+8）**。
 > 格式：`## [YYYY-MM-DD HH:MM UTC (HH:MM UTC+8)] 标题`，下面按「新增 / 修改 / 验证 / 备注」列出具体内容。
 
+## [2026-12-13 14:44 UTC (2026-12-13 22:44 UTC+8)] 现代主题回归、设置/关于页、profiles、代理与域名、收藏编辑与批量删除、nightly 发布
+
+### 新增
+- 现代青绿色主题 + 无边框窗口 + 自定义标题栏；标题栏整条可拖动，窗口控制按钮最小化/关闭。
+- 设置页（非 modal）：游戏路径、网络、HTTP 代理、客户端版本下载/全部下载、玩家 profiles（多昵称切换/添加/删除）。
+- 关于页：版本号、功能、GitHub / VC:MP / 反馈链接，版本号通过 `getVersion()` 读取。
+- 收藏：离线服务器保留并标“离线”；右键“加入/取消收藏”“编辑地址”；Ctrl 多选 + 批量删除。
+- 客户端版本按服务器自动匹配；缺失时在加入对话框内下载；顶部全局下载进度条/标签。
+- 启动成功后按钮变“确定”，只显示 PID，不再弹其他消息。
+- 后端：`[internet] proxy`（HTTP/SOCKS，自动补 `http://`）；`Server.ip` 支持域名，查询/启动前解析 IPv4；`[game] profiles`。
+- 数据统一到 exe 同目录 `.vcmp/`：`config.toml`、`versions/`、`app_data`、`appdata.db`、`libs/`。
+- GitHub Actions `nightly.yml`：按 `0.1.0-nightly.YYYYMMDD` 改版本、生成自上次 nightly 的 changelog、版本化附件、强制移动 `nightly` 标签并更新 Release。
+
+### 修改
+- 设置/关于页隐藏收藏/互联网/官方/历史标签和工具按钮；移除标题栏“客户端：按服务器自动选择”小字。
+- 取消按钮统一为 ghost 样式（同高、同圆角），修正文字换行/对齐。
+- 加入对话框：无密码服务器不显示密码框；离线收藏不能 Join。
+
+### 验证
+- `pnpm build`、`cargo test -p launcher_core` 通过；云电脑 Windows 10 LTSC 上反复构建并启动。
+- VC:MP 进服 `183.234.156.54:8192` / `8189`（玩家 `tianxiu_test`），`8192` 查询返回 `CN Input Test`。
+- nightly 首次发布成功；本次改为带版本号与 changelog 的发布流程。
+
+### 备注
+- nightly Release 固定 URL：<https://github.com/tianxiu2b2t/vcmp_launcher_v3/releases/tag/nightly>，标题/附件带 `0.1.0-nightly.YYYYMMDD`。
+- 普通 push 到 `main` 只跑 CI；推送 `nightly-*` 标签才触发 nightly 发布。
+
 ## [2026-12-12 16:30 UTC (2026-12-13 00:30 UTC+8)] 按原版浏览器重做界面：收藏/官方/历史、玩家面板、逐条加载与排序
 
 ### 新增

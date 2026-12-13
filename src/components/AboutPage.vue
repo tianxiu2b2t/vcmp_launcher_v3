@@ -11,7 +11,7 @@
             <div class="logo">VC</div>
             <div class="hero-text">
                 <h1>Vice City Multiplayer Launcher</h1>
-                <p class="version">v0.1.0 · Rust + Tauri 2 + Vue 3</p>
+                <p class="version">v{{ version }} · Rust + Tauri 2 + Vue 3</p>
             </div>
         </section>
 
@@ -46,10 +46,25 @@
 </template>
 
 <script setup lang="ts">
+import { onMounted, ref } from 'vue';
+import { getVersion } from '@tauri-apps/api/app';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { isMock } from '../env';
 
 const emit = defineEmits<{ (event: 'close'): void }>();
+const version = ref('0.1.0');
+
+onMounted(async () => {
+    if (isMock) {
+        version.value = '0.1.0-preview';
+        return;
+    }
+    try {
+        version.value = await getVersion();
+    } catch {
+        // 保留兜底版本号
+    }
+});
 
 async function open(url: string) {
     if (isMock) {
