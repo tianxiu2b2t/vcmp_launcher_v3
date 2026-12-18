@@ -13,7 +13,7 @@
   - `crates/src-tauri`：Tauri 命令桥 + 单实例插件 + 文件对话框
 - 前端：`src/`（无 vue-router，`App.vue` 直接渲染 `Launcher.vue`；设置/关于为页面切换）
 - 版本：`package.json` / `tauri.conf.json` 当前 `0.1.0`；CI 发布时按 tag/日期覆盖版本号
-- 当前 HEAD：`7e04ecd`（VC:MP 配置固定托管在 `<ROOT>/game_data/vcmp_config.txt` + 内置默认配置 + 自定义数据目录 ROOT）；CI run `50338160213` 全绿（frontend / Linux tests / Windows win7 构建通过）。上上个提交 `3a4fb19` 完成 Windows 7 兼容（Tauri 2.11 + win7 target + build-std + ctor/dtor 补丁 + 导入检查；run `50326099913` 全绿）
+- 当前 HEAD：`1b7968d`（启动时迁移 `%APPDATA%\VCMP\04beta` 数据到 `<ROOT>/game_data`，非破坏性、可手动触发；CI run `50350199209` 全绿）。前一个提交 `7e04ecd` 完成 VC:MP 配置固定托管 + 内置默认配置 + 自定义数据目录 ROOT（CI run `50338160213` 全绿）；`3a4fb19` 完成 Windows 7 兼容（Tauri 2.11 + win7 target + build-std + ctor/dtor 补丁 + 导入检查；run `50326099913` 全绿）
 - 已发布稳定版：v0.1.0、v0.1.1、v0.1.2、v0.1.3、v0.1.5、v0.1.6、v0.1.7、v0.1.8（v0.1.4 因未提交 Cargo.lock 失败，未产出）
 - Nightly：tag `nightly`（prerelease），当前停在 `0.1.0-nightly.20261213` 旧构建，需要用 `nightly-*` 标签重新触发
 - Release 页面：<https://github.com/tianxiu2b2t/vcmp_launcher_v3/releases>

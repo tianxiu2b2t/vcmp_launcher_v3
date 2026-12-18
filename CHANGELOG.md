@@ -15,7 +15,7 @@
 
 ### 验证
 - 新增 2 个迁移单测：`cargo +stable test -p launcher_core --locked` 15 passed / 1 ignored；`pnpm build` 通过。
-- GitHub Actions CI run 待确认（本沙箱无 MSVC 无法链接 Windows 目标）。
+- GitHub Actions CI run `50350199209` 全绿（frontend / Linux tests / Windows win7 构建与验证通过）。
 
 ### 备注
 - 迁移是“复制”，不会删除 `%APPDATA%\VCMP\04beta` 原目录；确认新数据无误后可自行删除。
