@@ -11,7 +11,12 @@
             <div class="logo">VC</div>
             <div class="hero-text">
                 <h1>Vice City Multiplayer Launcher</h1>
-                <p class="version">v{{ version }} · Rust + Tauri 2 + Vue 3</p>
+                <p class="version">
+                    v{{ version }}
+                    <template v-if="buildDate"> · {{ buildDate }}</template>
+                    <template v-if="gitCommit"> · {{ gitCommit }}</template>
+                </p>
+                <p class="version-sub">Rust + Tauri 2 + Vue 3</p>
             </div>
         </section>
 
@@ -49,20 +54,26 @@
 import { onMounted, ref } from 'vue';
 import { getVersion } from '@tauri-apps/api/app';
 import { openUrl } from '@tauri-apps/plugin-opener';
+import { getBuildInfo } from '../bridge';
 import { isMock } from '../env';
 
 const emit = defineEmits<{ (event: 'close'): void }>();
 const version = ref('0.1.0');
+const buildDate = ref('');
+const gitCommit = ref('');
 
 onMounted(async () => {
-    if (isMock) {
-        version.value = '0.1.0-preview';
-        return;
-    }
     try {
-        version.value = await getVersion();
+        const info = await getBuildInfo();
+        version.value = info.version || version.value;
+        buildDate.value = info.build_date;
+        gitCommit.value = info.git_commit;
     } catch {
-        // 保留兜底版本号
+        try {
+            version.value = await getVersion();
+        } catch {
+            // 保留兜底版本号
+        }
     }
 });
 
@@ -131,6 +142,11 @@ async function open(url: string) {
     margin: 4px 0 0;
     font-size: 12px;
     opacity: 0.65;
+}
+.version-sub {
+    margin: 2px 0 0;
+    font-size: 11px;
+    opacity: 0.45;
 }
 .desc {
     margin: 0;

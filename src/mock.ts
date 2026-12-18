@@ -150,6 +150,14 @@ export function launchState() {
     return { first_run: false };
 }
 
+export function buildInfo() {
+    return {
+        version: '0.1.0-preview',
+        build_date: '2026-12-18 19:00 UTC',
+        git_commit: 'preview',
+    };
+}
+
 export function setDataRoot(path: string) {
     const info = dataRoot();
     const configured = path || info.default_root;

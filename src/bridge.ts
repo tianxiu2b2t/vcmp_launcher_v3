@@ -100,9 +100,15 @@ export async function launch(
     server: Server,
     version: string,
     password?: string,
+    username?: string,
 ): Promise<number> {
     if (isMock) return 4242;
-    return await invoke('launch', { server, version, password });
+    return await invoke('launch', {
+        server,
+        version,
+        password,
+        username: username || null,
+    });
 }
 
 export interface VcmpConfigFile {
@@ -148,6 +154,17 @@ export interface LaunchState {
 export async function getLaunchState(): Promise<LaunchState> {
     if (isMock) return mock.launchState();
     return await invoke('get_launch_state');
+}
+
+export interface BuildInfo {
+    version: string;
+    build_date: string;
+    git_commit: string;
+}
+
+export async function getBuildInfo(): Promise<BuildInfo> {
+    if (isMock) return mock.buildInfo();
+    return await invoke('get_build_info');
 }
 
 export interface DataRootInfo {

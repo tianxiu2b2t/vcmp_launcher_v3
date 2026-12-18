@@ -32,6 +32,9 @@
 - 数据目录 ROOT 支持自定义：`--root <PATH>` > 环境变量 `VCMP_LAUNCHER_ROOT` > exe 同目录 `.vcmp_launcher.toml`（唯一引导配置，默认隐藏）> 默认 `<exe dir>\.vcmp`。设置页写这个文件，重启启动器后生效；现有数据不自动迁移。
 - 首次启动（`.vcmp_launcher.toml` 不存在、刚创建时）起始页是“关于”；之后收藏为空时落到“官方服务器”，否则收藏。
 - 设置页增加 switchbar 跳转，顺序：游戏 → 数据目录 → 外观 → 客户端配置 → 网络 → 客户端版本。数据迁移来源可选目录（留空 = `%APPDATA%\VCMP\04beta`），只迁移运行数据（vcmp_config/debuglog/serverlogs/store），**不迁移客户端版本**（版本仍由客户端版本面板/“搜索旧目录”管理）。
+- 顶部标签栏高度固定（56px）、标签高度固定（30px），激活态不改字重；设置 switchbar 激活态也不改字重，避免点击时宽度抖动；switchbar 平滑滚动期间不按滚动位置回算高亮（避免从“游戏”一路跳过去）。
+- 加入服务器对话框里直接选择玩家配置（profile）启动；只影响本次启动，不改设置里的默认 username。
+- 关于页显示版本号 + 构建日期 + git 短哈希；重复启动（single-instance 回调）播放系统提示音并聚焦已有窗口。
 
 ## 3. 数据与配置
 
@@ -94,15 +97,15 @@ VC:MP 运行数据迁移（`launcher_core::appdata_migration`，启动时自动�
 - 逐条 ping、先回先显示；加载状态栏
 - 收藏：离线保留、“离线”标签、右键加入/取消收藏/编辑地址、Ctrl 多选批量删除
 - 客户端：内置 build 表（0.4.7.1 / 0.4.7.0 / 04rel006 / 04rel005 / 04rel004 / 04rel003），状态与安装；下载/全部下载/取消；旧目录扫描
-- 加入服务器：按服务器 `version` 自动匹配；缺版本在对话框内下载并显示进度；无密码不显示密码框
-- 玩家 profiles（设置页）
+- 加入服务器：按服务器 `version` 自动匹配；缺版本在对话框内下载并显示进度；无密码不显示密码框；对话框内可选玩家配置（profile）作为本次 `--username`（不改设置默认值）
+- 玩家 profiles（设置页管理 + 启动对话框选择；无 profile 时启动按钮禁用）
 - 设置页：switchbar 分节（游戏 → 数据目录 → 外观 → 客户端配置 → 网络 → 客户端版本）；游戏路径/浏览、外观（主题/强调色/字号/CSS）、网络/代理、VC:MP 配置编辑（固定 `<ROOT>/game_data/vcmp_config.txt`）、数据目录（ROOT）自定义（写 `.vcmp_launcher.toml`，重启生效）、可选来源目录迁移运行数据按钮
-- 关于页：版本（Tauri `getVersion()`）、功能、链接
-- 单实例：`tauri-plugin-single-instance`，重复启动聚焦已有窗口
+- 关于页：版本 + 构建日期 + git 短哈希（`get_build_info`；构建时由 `crates/src-tauri/build.rs` 注入 `VCMP_BUILD_DATE` / `VCMP_GIT_COMMIT`）、功能、链接
+- 单实例：`tauri-plugin-single-instance`，重复启动时 Windows 用 `MessageBeep(MB_ICONINFORMATION)` 播放系统提示音，并聚焦已有窗口
 
 ## 5. 关键后端命令（src-tauri/bridge.rs）
 
-`get_config` / `set_config`、`fetch_internet_servers`、`ping_server`、`pick_game_exe`、`list_versions`、`list_installed_versions`、`scan_legacy_versions`、`download_version`、`cancel_download`、`random_object_id`、`list_favourites` / `add_favourite` / `remove_favourite`、`list_history`、`read_vcmp_config` / `save_vcmp_config`（无 path 参数，固定 game_data/vcmp_config.txt）、`migrate_data`（可选来源目录）、`get_launch_state`、`get_data_root` / `set_data_root` / `pick_data_root` / `pick_migration_source`、`launch`。
+`get_config` / `set_config`、`fetch_internet_servers`、`ping_server`、`pick_game_exe`、`list_versions`、`list_installed_versions`、`scan_legacy_versions`、`download_version`、`cancel_download`、`random_object_id`、`list_favourites` / `add_favourite` / `remove_favourite`、`list_history`、`read_vcmp_config` / `save_vcmp_config`（无 path 参数，固定 game_data/vcmp_config.txt）、`migrate_data`（可选来源目录）、`get_launch_state`、`get_build_info`、`get_data_root` / `set_data_root` / `pick_data_root` / `pick_migration_source`、`launch`（多一个可选 `username`，优先于设置里的 username）。
 
 - 下载取消：`download_version` 用 `tokio::select!` + `Notify`，`cancel_download(echo_id)` 触发；前端在进度旁显示取消按钮。
 - 域名：`Server.ip` 现在是 `String`；查询用 `tokio::net::lookup_host`，启动前 `to_socket_addrs` 解析 IPv4。
@@ -113,6 +116,7 @@ VC:MP 运行数据迁移（`launcher_core::appdata_migration`，启动时自动�
 - `.github/workflows/ci.yml`：push main / PR / 手动；frontend、Linux Rust 测试、Windows（i686 vcmp_core + Tauri，均用 Win7 目标）
 - `.github/workflows/nightly.yml`：push `nightly-*` 标签；版本 `0.1.0-nightly.YYYYMMDD`（UTC 日期）；改 `tauri.conf.json`/`package.json` 版本；生成“自上次 nightly 的 commits”到 `nightly-notes.md`；版本化附件；强制移动 `nightly` 标签；清理旧的无版本附件；附 `CHANGELOG.md`；发布 prerelease `nightly`
 - `.github/workflows/release.yml`：push `v*` 标签；版本 = tag 去掉 `v`；稳定 release（`make_latest: true`），附件含 `CHANGELOG.md`
+- 发布/nightly 的版本计算步骤会写 `VCMP_BUILD_DATE` 到 `GITHUB_ENV`（`build.rs` 读它并注入关于页；本地构建则用当前 UTC 时间）；`VCMP_GIT_COMMIT` 优先取 `GITHUB_SHA` 前 7 位
 - Windows job 工具链：`nightly-2026-10-05` + `rust-src`（Win7 目标是 Tier-3，rustup 不分发 std）。构建命令必须带 `-Z build-std=std`：
   - vcmp_core：`cargo build -p vcmp_core --release --target i686-win7-windows-msvc -Z build-std=std --locked`
   - launcher：先 `pnpm build`，再 `cargo build -p vcmp_launcher --release --bins --target x86_64-win7-windows-msvc --features tauri/custom-protocol -Z build-std=std --locked`（**不能**用 `pnpm tauri build`，Tauri CLI 会拒绝 rustup 不认识的目标）
@@ -166,6 +170,9 @@ VC:MP 运行数据迁移（`launcher_core::appdata_migration`，启动时自动�
 14. **自定义 ROOT / 首次启动**：`constant::ROOT` 是 `LazyLock`，进程启动后不会变；设置页改 `.vcmp_launcher.toml` 后必须重启启动器才生效（当前不自动迁移旧数据）。该文件不存在时视为首次启动：创建它、设置 Windows 隐藏属性、`first_run()` 返回 true（前端打开“关于”）；若存在旧 `vcmp_root.txt` 会读入新文件并删除旧文件。若用 `--root` 或 `VCMP_LAUNCHER_ROOT` 启动，设置页会锁定 ROOT 编辑并提示改启动参数/环境变量。设置 `set_data_root` 会先创建目标目录并做可写探测，再重写 `.vcmp_launcher.toml`（不会删除该文件，保持首次启动标记）。
 15. **运行数据迁移**：不要改成“覆盖目标”或“删除来源”，否则会覆盖启动器里编辑过的配置。当前只迁移 `vcmp_config.txt` / `debuglog.txt` / `serverlogs/` / `store/`，刻意不迁移客户端二进制/版本；`import_legacy_versions` 仍只负责把旧客户端目录复制到 `versions`。手动来源目录若含 `game_data/` 会自动下钻到它。当前规则只补缺失/空文件（见 §3）；如果目标配置是内置默认而来源有用户配置，会优先用来源（用于升级已有 `.vcmp/game_data` 的情况）。
 16. **启动时弹黑色 cmd 窗口**：`vcmp_core.exe` 是控制台子系统程序，Tauri 启动器是 GUI 子系统；从启动器 `Command::spawn` 时 Windows 会给子进程创建控制台窗口。已在 `launcher_core/src/launch.rs` 加 `CommandExt::creation_flags(CREATE_NO_WINDOW)`（0x08000000），stdout/stderr 管道仍有效。直接双击/终端运行 vcmp_core 仍显示控制台，这是预期（调试用）。不要为了隐藏窗口把 vcmp_core 改成 windows 子系统（会破坏直接运行时的输出）。
+17. **标题栏 / switchbar 抖动**：`titlebar` 曾因 `.tab.active` 改 `font-weight` 及高度不固定，点击顶部标签时标题栏高度/标签宽度会抖。现在标题栏固定 56px、`.tab` 固定 30px/18px 行高，两个导航的激活态都不改 `font-weight`（激活只改背景/文字颜色）。设置 switchbar 的 scroll-spy 用 `suppressScrollSpy` 在平滑滚动期间暂停，滚到底额外高亮最后一节。
+18. **关于页版本号**：Tauri `getVersion()` 的版本来自构建时的 `tauri.conf.json`（release/nightly workflow 已用 tag/日期覆盖）；构建日期和 commit 由 `crates/src-tauri/build.rs` 注入（`VCMP_BUILD_DATE` / `VCMP_GIT_COMMIT`）。如果 `env!("VCMP_BUILD_DATE")` 在编译时报未定义，检查 build.rs 是否在 src-tauri 下、`build-dependencies` 是否有 chrono。
+19. **重复启动提示音**：`tauri-plugin-single-instance` 的回调在第一个实例执行（Windows 上由隐藏目标窗口收到 `WM_COPYDATA`）；在那里调用 `MessageBeep` 才有效，且需要 windows 的 `Win32_System_Diagnostics_Debug` feature（`MessageBeep` 在 Diagnostics::Debug 模块里）。
 
 ## 10. 待办 / 后续
 

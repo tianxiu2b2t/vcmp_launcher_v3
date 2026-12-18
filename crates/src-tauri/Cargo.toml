@@ -17,6 +17,8 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [build-dependencies]
 # 2.11.x 是最后一个支持 Windows 7 的 Tauri 2 系列（2.12 起 windows-rs 0.62 / windows-sys 0.61 依赖 Win8+ 的 combase.dll）。
 tauri-build = { version = "=2.6.3", features = [] }
+# build.rs 生成关于页显示的构建日期。
+chrono = { version = "0.4.43", default-features = false, features = ["clock"] }
 
 [dependencies]
 tauri = { version = "=2.11.6", features = [] }
@@ -36,6 +38,6 @@ rand = "0.9.2"
 # 这里锁定 windows-rs 0.61/0.60（配合 Cargo.lock 里 tauri 运行时与其它传递依赖的钉版）。
 # windows 仅用于启动失败时弹 MessageBox；其余三个包用于约束依赖解析。
 [target.'cfg(windows)'.dependencies]
-windows = { version = "=0.61.3", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "=0.61.3", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Diagnostics_Debug"] }
 windows-core = "=0.61.2"
 windows-sys = "=0.60.2"

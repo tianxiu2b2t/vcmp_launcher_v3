@@ -34,6 +34,18 @@
                 </div>
             </template>
 
+            <label class="field">
+                <span>{{ $t('join.profile') }}</span>
+                <select v-model="profile" :disabled="!profileOptions.length">
+                    <option v-if="!profileOptions.length" value="">
+                        {{ $t('join.noProfile') }}
+                    </option>
+                    <option v-for="item in profileOptions" :key="item" :value="item">
+                        {{ item }}
+                    </option>
+                </select>
+            </label>
+
             <label v-if="server.password" class="field">
                 <span>{{ $t('join.password') }}</span>
                 <input v-model="password" type="password" autocomplete="off" />
@@ -49,7 +61,7 @@
                 <button
                     v-if="!launched"
                     class="primary"
-                    :disabled="launching || !supported || !installed"
+                    :disabled="launching || !supported || !installed || !profile"
                     @click="launchGame"
                 >
                     {{ $t('join.launch') }}
@@ -74,6 +86,7 @@ import {
     launch,
 } from '../bridge';
 import {
+    config,
     downloadLabel,
     progressbar,
     refreshVersions,
@@ -87,6 +100,19 @@ const emit = defineEmits<{ (event: 'close'): void }>();
 const { t } = useI18n();
 
 const password = ref('');
+const profileOptions = computed(() => {
+    const names = [...(config.value.game.profiles ?? [])];
+    const current = (config.value.game.username ?? '').trim();
+    if (current) names.unshift(current);
+    return names.filter(
+        (name, index) => name && names.indexOf(name) === index,
+    );
+});
+const profile = ref(
+    (config.value.game.username ?? '').trim() ||
+        profileOptions.value[0] ||
+        '',
+);
 const launching = ref(false);
 const launched = ref(false);
 const downloading = ref(false);
@@ -172,6 +198,7 @@ async function launchGame() {
             props.server.server,
             targetVersion.value,
             password.value || undefined,
+            profile.value || undefined,
         );
         launched.value = true;
         message.value = t('join.launched', { pid });
@@ -267,6 +294,20 @@ async function launchGame() {
 }
 .field input:focus {
     border-color: var(--main-color);
+}
+.field select {
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--alpha-main-color);
+    background: var(--bg-color);
+    color: var(--color);
+    outline: none;
+}
+.field select:focus {
+    border-color: var(--main-color);
+}
+.field select:disabled {
+    opacity: 0.6;
 }
 .dialog-foot {
     display: flex;

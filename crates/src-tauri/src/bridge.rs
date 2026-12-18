@@ -154,8 +154,13 @@ pub async fn list_history(limit: usize) -> tauri::Result<Vec<launcher_core::mode
 }
 
 #[tauri::command]
-pub async fn launch(server: Server, version: &str, password: Option<String>) -> tauri::Result<u32> {
-    let pid = launcher_core::launch::launch(server.clone(), version, password)?;
+pub async fn launch(
+    server: Server,
+    version: &str,
+    password: Option<String>,
+    username: Option<String>,
+) -> tauri::Result<u32> {
+    let pid = launcher_core::launch::launch(server.clone(), version, password, username)?;
     // 原版浏览器会在 History 里留下“刚加入过的服务器”。
     let _ = launcher_core::database::get_database()
         .insert_history(&server, version)
@@ -226,6 +231,23 @@ pub struct LaunchState {
 pub fn get_launch_state() -> LaunchState {
     LaunchState {
         first_run: launcher_core::constant::first_run(),
+    }
+}
+
+#[derive(serde::Serialize)]
+pub struct BuildInfo {
+    pub version: String,
+    pub build_date: String,
+    pub git_commit: String,
+}
+
+/// 关于页展示的版本 / 构建日期 / 提交号（构建时由 build.rs 注入）。
+#[tauri::command]
+pub fn get_build_info(app: tauri::AppHandle) -> BuildInfo {
+    BuildInfo {
+        version: app.package_info().version.to_string(),
+        build_date: env!("VCMP_BUILD_DATE").to_string(),
+        git_commit: env!("VCMP_GIT_COMMIT").to_string(),
     }
 }
 

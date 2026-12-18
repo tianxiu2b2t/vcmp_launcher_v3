@@ -27,6 +27,20 @@ fn show_startup_error(message: &str) {
     }
 }
 
+/// 重复启动时给一个系统提示音（第一个实例会收到 single-instance 回调）。
+#[cfg(windows)]
+fn play_already_running_sound() {
+    use windows::Win32::System::Diagnostics::Debug::MessageBeep;
+    use windows::Win32::UI::WindowsAndMessaging::MB_ICONINFORMATION;
+
+    unsafe {
+        let _ = MessageBeep(MB_ICONINFORMATION);
+    }
+}
+
+#[cfg(not(windows))]
+fn play_already_running_sound() {}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub async fn run() -> tauri::Result<()> {
     launcher_core::logger::init(
@@ -37,6 +51,7 @@ pub async fn run() -> tauri::Result<()> {
     launcher_core::database::init_database().await;
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            play_already_running_sound();
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
                 let _ = window.set_focus();
@@ -64,6 +79,7 @@ pub async fn run() -> tauri::Result<()> {
             bridge::save_vcmp_config,
             bridge::migrate_data,
             bridge::get_launch_state,
+            bridge::get_build_info,
             bridge::get_data_root,
             bridge::set_data_root,
             bridge::pick_data_root,

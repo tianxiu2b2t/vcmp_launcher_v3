@@ -3,6 +3,23 @@
 > 记录本仓库的实际改动，**精确到时间（时区 UTC，括号内为 UTC+8）**。
 > 格式：`## [YYYY-MM-DD HH:MM UTC (HH:MM UTC+8)] 标题`，下面按「新增 / 修改 / 验证 / 备注」列出具体内容。
 
+## [2026-12-18 19:05 UTC (2026-12-19 03:05 UTC+8)] 标题栏/switchbar 抖动修复、启动 profile 选择、关于页构建信息、重复启动提示音
+
+### 修改
+- 标题栏固定 56px、顶部标签固定 30px/18px 行高，去掉激活态粗体，修复点击顶部标签时标题栏/标签宽度抖动。
+- 设置 switchbar 激活态去掉 `font-weight`；平滑滚动期间暂停 scroll-spy，避免点击“客户端版本”后高亮从“游戏”一路跳到目标；滚动到底部正确高亮最后一节。
+- 加入服务器对话框新增“玩家配置（profile）”下拉框，启动时作为可选 `username` 传给 `launch`（优先于设置里的 username），不修改设置默认值；无 profile 时禁用启动并提示去设置添加。
+- 关于页显示 `v{version} · {build_date} · {git_commit}`；新增 `get_build_info` 命令；`crates/src-tauri/build.rs` 注入 `VCMP_BUILD_DATE`（环境变量优先，否则当前 UTC 时间）和 `VCMP_GIT_COMMIT`（`GITHUB_SHA` 或 git 短哈希）；release/nightly workflow 设置 `VCMP_BUILD_DATE`。
+- 重复启动时在 single-instance 回调里播放系统提示音（Windows `MessageBeep(MB_ICONINFORMATION)`）并继续聚焦已有窗口；windows 依赖增加 `Win32_System_Diagnostics_Debug` feature。
+
+### 验证
+- `pnpm build` 通过；`cargo +stable test -p launcher_core --locked` 15 passed / 1 ignored；locale JSON 校验通过。
+- 用 win7 target 编译验证了 `MessageBeep` API；本轮未轮询 CI，Windows 完整构建待 CI。
+
+### 备注
+- 启动 profile 选择只影响本次启动；如需改默认值仍可在设置里切换。
+- 发布版本号仍由 tag 写入 `tauri.conf.json`；关于页的构建日期/提交号来自 Rust 构建时注入。
+
 ## [2026-12-18 18:35 UTC (2026-12-19 02:35 UTC+8)] 设置页 switchbar / 可选来源迁移 / 隐藏引导配置 .vcmp_launcher.toml / 首次启动页
 
 ### 新增

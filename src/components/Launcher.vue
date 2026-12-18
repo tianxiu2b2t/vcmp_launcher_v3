@@ -623,7 +623,6 @@ function closeApp() {
     background: #fff;
     position: relative;
     top: 1px;
-    font-weight: bold;
 }
 .spacer {
     flex: 1 1 auto;
@@ -840,7 +839,6 @@ table.servers {
 .tab.active {
     background: var(--main-color);
     color: #0b2b2a;
-    font-weight: 600;
     top: 0;
 }
 .client {
@@ -1077,11 +1075,21 @@ table.servers {
 
 <style scoped>
 .titlebar {
-    min-height: 50px;
+    height: 56px;
+    min-height: 56px;
+    max-height: 56px;
     padding: 10px 16px;
+    box-sizing: border-box;
 }
 .tab {
+    height: 30px;
     min-height: 30px;
+    line-height: 18px;
+    box-sizing: border-box;
+    font-weight: 400;
+}
+.tab.active {
+    font-weight: 400;
 }
 .spacer {
     min-height: 30px;

@@ -55,13 +55,27 @@ fn resolve_ipv4(host: &str, port: u16) -> anyhow::Result<std::net::Ipv4Addr> {
         .ok_or_else(|| anyhow::anyhow!("no IPv4 address for {host}"))
 }
 
-pub fn launch(server: Server, version: impl Into<String>, password: Option<String>) -> anyhow::Result<u32> {
+pub fn launch(
+    server: Server,
+    version: impl Into<String>,
+    password: Option<String>,
+    username: Option<String>,
+) -> anyhow::Result<u32> {
     let version = version.into();
     let config = get_config();
-    let username = match config.game.username.as_ref() {
-        Some(name) => name,
-        None => Err(anyhow::anyhow!("Username not set in config"))?,
-    };
+    // 启动对话框里选择的玩家配置优先；没有传时回退到设置里的当前用户名。
+    let username = username
+        .map(|name| name.trim().to_string())
+        .filter(|name| !name.is_empty())
+        .or_else(|| {
+            config
+                .game
+                .username
+                .as_ref()
+                .map(|name| name.trim().to_string())
+                .filter(|name| !name.is_empty())
+        })
+        .ok_or_else(|| anyhow::anyhow!("Username not set in config"))?;
     let ref_game = config.game.get_game_exe();
     let gta_exe = match ref_game.as_ref() {
         Some(path) => path,
@@ -93,7 +107,7 @@ pub fn launch(server: Server, version: impl Into<String>, password: Option<Strin
         "--dll-file".to_string(),
         path::absolute(dll_file)?.to_str().unwrap().to_string(),
         "--username".to_string(),
-        username.to_string(),
+        username.clone(),
         "--ip".to_string(),
         ip.to_string(),
         "--port".to_string(),

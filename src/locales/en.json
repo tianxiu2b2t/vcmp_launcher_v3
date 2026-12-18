@@ -82,6 +82,8 @@
         "subtitle": "Pick a server, then join with the matching client."
     },
     "join": {
+        "profile": "Profile",
+        "noProfile": "No profile configured. Add one in Settings first.",
         "password": "Password (optional)",
         "noVersion": "No client selected.",
         "install": "Install a client",

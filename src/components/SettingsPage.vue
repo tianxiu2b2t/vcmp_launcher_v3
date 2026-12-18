@@ -295,16 +295,40 @@ const sections = [
 ];
 const activeSection = ref(sections[0].id);
 
+let suppressScrollSpy = false;
+let scrollSpyTimer: number | undefined;
+
 function scrollToSection(id: string) {
     activeSection.value = id;
+    suppressScrollSpy = true;
+    window.clearTimeout(scrollSpyTimer);
     document
         .getElementById(id)
         ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // 如果目标本来就在可视区域、没有触发任何滚动事件，也要恢复 scroll spy。
+    scrollSpyTimer = window.setTimeout(() => {
+        suppressScrollSpy = false;
+    }, 800);
 }
 
 function onScroll() {
+    if (suppressScrollSpy) {
+        // 平滑滚动过程中保持点击目标的高亮，避免高亮从“游戏”一路跳过去。
+        window.clearTimeout(scrollSpyTimer);
+        scrollSpyTimer = window.setTimeout(() => {
+            suppressScrollSpy = false;
+        }, 150);
+        return;
+    }
     const container = scroller.value;
     if (!container) return;
+    if (
+        container.scrollTop + container.clientHeight >=
+        container.scrollHeight - 2
+    ) {
+        activeSection.value = sections[sections.length - 1].id;
+        return;
+    }
     const threshold = container.getBoundingClientRect().top + 90;
     let current = sections[0].id;
     for (const section of sections) {
@@ -768,7 +792,6 @@ async function browse() {
 .settings-switchbar button.active {
     background: var(--main-color);
     color: #0b2b2a;
-    font-weight: 600;
 }
 .settings-page .card,
 .settings-versions {
