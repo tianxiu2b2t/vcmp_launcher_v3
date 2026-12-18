@@ -29,6 +29,7 @@ import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { addFavourite, errorMessage, removeFavourite } from '../bridge';
 import type { ServerInfo } from '../types';
+import { parseAddress } from '../utils';
 
 const props = defineProps<{ server: ServerInfo }>();
 const emit = defineEmits<{
@@ -42,13 +43,8 @@ const saving = ref(false);
 const error = ref('');
 
 async function submit() {
-    const match = address.value.trim().match(/^([^:]+):(d+)$/);
-    if (!match) {
-        error.value = t('add.invalid');
-        return;
-    }
-    const port = Number(match[2]);
-    if (!port || port > 65535) {
+    const parsed = parseAddress(address.value);
+    if (!parsed) {
         error.value = t('add.invalid');
         return;
     }
@@ -56,7 +52,7 @@ async function submit() {
     error.value = '';
     try {
         await removeFavourite(props.server.server);
-        await addFavourite({ ip: match[1].trim(), port });
+        await addFavourite({ ip: parsed.ip, port: parsed.port });
         emit('saved');
         emit('close');
     } catch (reason) {

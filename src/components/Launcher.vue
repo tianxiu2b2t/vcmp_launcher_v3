@@ -57,24 +57,64 @@
         </div>
 
         <div v-if="!settingsOpen && !aboutOpen" class="body">
-            <div class="table-wrap">
-                <table class="servers">
+            <div ref="tableWrap" class="table-wrap">
+                <table
+                    class="servers"
+                    :style="{ width: tableWidth + 'px' }"
+                >
+                    <colgroup>
+                        <col
+                            v-for="(width, index) in columnWidths"
+                            :key="index"
+                            :style="{ width: width + 'px' }"
+                        />
+                    </colgroup>
                     <thead>
                         <tr>
                             <th class="col-name" @click="sortBy('name')">
                                 {{ $t('list.servername') }}{{ sortMark('name') }}
+                                <span
+                                    class="col-resizer"
+                                    @pointerdown.stop.prevent="startResize(0, $event)"
+                                    @click.stop
+                                    @dblclick.stop
+                                ></span>
                             </th>
                             <th class="col-ping" @click="sortBy('ping')">
                                 {{ $t('list.ping') }}{{ sortMark('ping') }}
+                                <span
+                                    class="col-resizer"
+                                    @pointerdown.stop.prevent="startResize(1, $event)"
+                                    @click.stop
+                                    @dblclick.stop
+                                ></span>
                             </th>
                             <th class="col-players" @click="sortBy('players')">
                                 {{ $t('list.players') }}{{ sortMark('players') }}
+                                <span
+                                    class="col-resizer"
+                                    @pointerdown.stop.prevent="startResize(2, $event)"
+                                    @click.stop
+                                    @dblclick.stop
+                                ></span>
                             </th>
                             <th class="col-version" @click="sortBy('version')">
                                 {{ $t('list.version') }}{{ sortMark('version') }}
+                                <span
+                                    class="col-resizer"
+                                    @pointerdown.stop.prevent="startResize(3, $event)"
+                                    @click.stop
+                                    @dblclick.stop
+                                ></span>
                             </th>
                             <th class="col-mode" @click="sortBy('mode')">
                                 {{ $t('list.gamemode') }}{{ sortMark('mode') }}
+                                <span
+                                    class="col-resizer"
+                                    @pointerdown.stop.prevent="startResize(4, $event)"
+                                    @click.stop
+                                    @dblclick.stop
+                                ></span>
                             </th>
                         </tr>
                     </thead>
@@ -208,7 +248,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
     addFavourite,
     errorMessage,
@@ -263,6 +303,143 @@ const editTarget = ref<ServerInfo | null>(null);
 const addOpen = ref(false);
 const sortKey = ref<SortKey>('arrival');
 const sortAsc = ref(true);
+
+const COLUMN_WIDTHS_KEY = 'vcmp.serverColumnWidths';
+const MIN_COLUMN_WIDTHS = [140, 44, 52, 60, 72];
+const DEFAULT_COLUMN_WIDTHS = [440, 52, 64, 72, 200];
+
+function loadColumnWidths(): number[] {
+    try {
+        const raw = localStorage.getItem(COLUMN_WIDTHS_KEY);
+        if (raw) {
+            const parsed: unknown = JSON.parse(raw);
+            if (
+                Array.isArray(parsed) &&
+                parsed.length === DEFAULT_COLUMN_WIDTHS.length &&
+                parsed.every(
+                    (value) =>
+                        typeof value === 'number' &&
+                        Number.isFinite(value) &&
+                        value > 0,
+                )
+            ) {
+                const values = parsed as number[];
+                return values.map((value, index) =>
+                    Math.max(MIN_COLUMN_WIDTHS[index], value),
+                );
+            }
+        }
+    } catch {
+        // 本地存储不可用或数据损坏时用默认值。
+    }
+    return [...DEFAULT_COLUMN_WIDTHS];
+}
+
+const columnWidths = ref(loadColumnWidths());
+const tableWrap = ref<HTMLElement | null>(null);
+const tableWidth = computed(() =>
+    columnWidths.value.reduce((sum, width) => sum + width, 0),
+);
+
+function saveColumnWidths() {
+    try {
+        localStorage.setItem(
+            COLUMN_WIDTHS_KEY,
+            JSON.stringify(columnWidths.value),
+        );
+    } catch {
+        // 忽略存储失败。
+    }
+}
+
+/** 容器变宽/变窄时优先调整服务器名称列，其余列保持用户拖出来的宽度。 */
+function fitColumnsToWrap() {
+    const wrap = tableWrap.value;
+    if (!wrap) return;
+    const available = wrap.clientWidth;
+    if (available <= 0) return;
+
+    const widths = [...columnWidths.value];
+    const total = widths.reduce((sum, width) => sum + width, 0);
+    if (total < available) {
+        widths[0] += available - total;
+    } else if (total > available) {
+        widths[0] = Math.max(
+            MIN_COLUMN_WIDTHS[0],
+            widths[0] - (total - available),
+        );
+    } else {
+        return;
+    }
+    columnWidths.value = widths;
+}
+
+let columnObserver: ResizeObserver | null = null;
+
+watch(
+    tableWrap,
+    (element) => {
+        columnObserver?.disconnect();
+        columnObserver = null;
+        if (!element) return;
+        fitColumnsToWrap();
+        if (typeof ResizeObserver !== 'undefined') {
+            columnObserver = new ResizeObserver(() => fitColumnsToWrap());
+            columnObserver.observe(element);
+        }
+    },
+    { flush: 'post' },
+);
+
+onBeforeUnmount(() => {
+    columnObserver?.disconnect();
+});
+
+function startResize(index: number, event: PointerEvent) {
+    const target = event.currentTarget;
+    if (!(target instanceof HTMLElement)) return;
+    const handle: HTMLElement = target;
+
+    const startX = event.clientX;
+    const startWidths = [...columnWidths.value];
+    const previousUserSelect = document.body.style.userSelect;
+    const previousCursor = document.body.style.cursor;
+
+    function onMove(moveEvent: PointerEvent) {
+        const next = [...startWidths];
+        next[index] = Math.max(
+            MIN_COLUMN_WIDTHS[index],
+            startWidths[index] + (moveEvent.clientX - startX),
+        );
+        columnWidths.value = next;
+    }
+
+    function finish(finishEvent: PointerEvent) {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', finish);
+        window.removeEventListener('pointercancel', finish);
+        try {
+            handle.releasePointerCapture(finishEvent.pointerId);
+        } catch {
+            // 指针捕获可能已被浏览器释放。
+        }
+        document.body.style.userSelect = previousUserSelect;
+        document.body.style.cursor = previousCursor;
+        saveColumnWidths();
+    }
+
+    try {
+        handle.setPointerCapture(event.pointerId);
+    } catch {
+        // 不支持时仍由 window 事件处理。
+    }
+    document.body.style.userSelect = 'none';
+    document.body.style.cursor = 'col-resize';
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+}
+
 
 function keyOf(server: ServerInfo) {
     return server.server.ip + ':' + server.server.port;
@@ -1175,3 +1352,32 @@ table.servers {
 }
 </style>
 
+<style scoped>
+.servers th {
+    user-select: none;
+}
+.col-resizer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 8px;
+    height: 100%;
+    cursor: col-resize;
+    touch-action: none;
+    z-index: 2;
+}
+.col-resizer::after {
+    content: '';
+    position: absolute;
+    top: 20%;
+    bottom: 20%;
+    right: 3px;
+    width: 1px;
+    background: transparent;
+    transition: background 0.15s ease;
+}
+.col-resizer:hover::after,
+.col-resizer:active::after {
+    background: var(--main-color);
+}
+</style>

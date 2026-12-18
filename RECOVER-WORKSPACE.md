@@ -35,6 +35,8 @@
 - 顶部标签栏高度固定（56px）、标签高度固定（30px），激活态不改字重；设置 switchbar 激活态也不改字重，避免点击时宽度抖动；switchbar 平滑滚动期间不按滚动位置回算高亮（避免从“游戏”一路跳过去）。
 - 加入服务器对话框里直接选择玩家配置（profile）启动；只影响本次启动，不改设置里的默认 username。
 - 关于页显示版本号 + 构建日期 + git 短哈希；重复启动（single-instance 回调）播放系统提示音并聚焦已有窗口。
+- 服务器表格各列宽度可以拖动表头右边缘调整（最后一列也能拖），宽度 px 存在 localStorage（`vcmp.serverColumnWidths`）；容器尺寸变化时优先伸缩服务器名称列。
+- 收藏/添加服务器地址用共享 `utils.parseAddress`（`host:port`，端口 1~65535）；不要再用散落的临时正则。
 
 ## 3. 数据与配置
 
@@ -99,6 +101,7 @@ VC:MP 运行数据迁移（`launcher_core::appdata_migration`，启动时自动�
 - 客户端：内置 build 表（0.4.7.1 / 0.4.7.0 / 04rel006 / 04rel005 / 04rel004 / 04rel003），状态与安装；下载/全部下载/取消；旧目录扫描
 - 加入服务器：按服务器 `version` 自动匹配；缺版本在对话框内下载并显示进度；无密码不显示密码框；对话框内可选玩家配置（profile）作为本次 `--username`（不改设置默认值）
 - 玩家 profiles（设置页管理 + 启动对话框选择；无 profile 时启动按钮禁用）
+- 服务器表支持拖动表头右边缘调整列宽并持久化；收藏编辑/添加共用 host:port 校验
 - 设置页：switchbar 分节（游戏 → 数据目录 → 外观 → 客户端配置 → 网络 → 客户端版本）；游戏路径/浏览、外观（主题/强调色/字号/CSS）、网络/代理、VC:MP 配置编辑（固定 `<ROOT>/game_data/vcmp_config.txt`）、数据目录（ROOT）自定义（写 `.vcmp_launcher.toml`，重启生效）、可选来源目录迁移运行数据按钮
 - 关于页：版本 + 构建日期 + git 短哈希（`get_build_info`；构建时由 `crates/src-tauri/build.rs` 注入 `VCMP_BUILD_DATE` / `VCMP_GIT_COMMIT`）、功能、链接
 - 单实例：`tauri-plugin-single-instance`，重复启动时 Windows 用 `MessageBeep(MB_ICONINFORMATION)` 播放系统提示音，并聚焦已有窗口
@@ -173,6 +176,8 @@ VC:MP 运行数据迁移（`launcher_core::appdata_migration`，启动时自动�
 17. **标题栏 / switchbar 抖动**：`titlebar` 曾因 `.tab.active` 改 `font-weight` 及高度不固定，点击顶部标签时标题栏高度/标签宽度会抖。现在标题栏固定 56px、`.tab` 固定 30px/18px 行高，两个导航的激活态都不改 `font-weight`（激活只改背景/文字颜色）。设置 switchbar 的 scroll-spy 用 `suppressScrollSpy` 在平滑滚动期间暂停，滚到底额外高亮最后一节。
 18. **关于页版本号**：Tauri `getVersion()` 的版本来自构建时的 `tauri.conf.json`（release/nightly workflow 已用 tag/日期覆盖）；构建日期和 commit 由 `crates/src-tauri/build.rs` 注入（`VCMP_BUILD_DATE` / `VCMP_GIT_COMMIT`）。如果 `env!("VCMP_BUILD_DATE")` 在编译时报未定义，检查 build.rs 是否在 src-tauri 下、`build-dependencies` 是否有 chrono。
 19. **重复启动提示音**：`tauri-plugin-single-instance` 的回调在第一个实例执行（Windows 上由隐藏目标窗口收到 `WM_COPYDATA`）；在那里调用 `MessageBeep` 才有效，且需要 windows 的 `Win32_System_Diagnostics_Debug` feature（`MessageBeep` 在 Diagnostics::Debug 模块里）。
+20. **host:port 校验**：`EditFavouriteModal` 曾写成 `/^([^:]+):(d+)$/`（漏了反斜杠），导致合法端口永远不匹配；现在统一用 `utils.parseAddress`。改地址相关逻辑时同时检查 `AddServerModal` / `EditFavouriteModal`。
+21. **服务器表列宽**：表格是 `table-layout: fixed` + `<colgroup>` 像素列宽 + 内联 table 总宽度；拖动表头右边缘的 `.col-resizer` 修改 `columnWidths`，`localStorage` key 是 `vcmp.serverColumnWidths`。`fitColumnsToWrap` 只优先改服务器名称列，不要改成用 ResizeObserver 重算所有列（会与拖动手柄打架/抖动）。
 
 ## 10. 待办 / 后续
 

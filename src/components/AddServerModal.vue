@@ -21,6 +21,7 @@
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { addFavourite, errorMessage } from '../bridge';
+import { parseAddress } from '../utils';
 
 const emit = defineEmits<{ (event: 'close'): void; (event: 'added'): void }>();
 const { t } = useI18n();
@@ -29,15 +30,15 @@ const saving = ref(false);
 const error = ref('');
 
 async function submit() {
-    const match = address.value.trim().match(/^([^:]+):(\d+)$/);
-    if (!match) {
+    const parsed = parseAddress(address.value);
+    if (!parsed) {
         error.value = t('add.invalid');
         return;
     }
     saving.value = true;
     error.value = '';
     try {
-        await addFavourite({ ip: match[1], port: Number(match[2]) });
+        await addFavourite({ ip: parsed.ip, port: parsed.port });
         emit('added');
         emit('close');
     } catch (reason) {
