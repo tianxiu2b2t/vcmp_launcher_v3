@@ -12,6 +12,7 @@
 
 ### 验证
 - `pnpm build` 通过；workflow YAML 语法检查通过；`cargo metadata --locked` 通过。
+- GitHub Release v0.2.1 无签名构建成功，产物为 `vcmp_launcher-0.2.1.exe` / `vcmp_core-0.2.1.exe` / `CHANGELOG.md`。
 
 ### 备注
 - v0.2.0 标签已先行推送（不含“点击行刷新”改动）；本提交作为 v0.2.1 补丁发布。
