@@ -18,7 +18,7 @@
 ### 验证
 - `pnpm build` 通过；`cargo +stable test -p launcher_core --locked` 11 passed / 1 ignored。
 - `RUSTC_BOOTSTRAP=1 cargo +stable check -p vcmp_core --target i686-win7-windows-msvc -Z build-std=std --locked` 通过；vcmp_core `--help`、缺参、非法 IP 行为验证。
-- Windows 真实构建与 Win7 真机启动待 CI / 构建机确认（本沙箱无 MSVC，不能链接 Windows 目标）。
+- GitHub Actions CI run `50326099913` 全绿：Windows job 用 win7 目标完成 vcmp_core + Tauri 发布构建，`verify-win7-imports.ps1` 通过（仅 EventSetInformation 作为 KB3080149 已知项提示），产物已上传；Win7 真机启动仍需用户确认。
 
 ### 备注
 - Windows 7 运行要求：64 位 Win7 SP1 + **KB3080149**（x64 `download.microsoft.com` id=48636 / x86 id=48638）+ **WebView2 Runtime 109**（最后一个支持 Win7 的版本，手动安装；Tauri 2.11 自带的 WebView2 bootstrapper 在 Win7 上已不可用）。WebView2Loader（webview2-com-sys 的静态库）会导入 `EventSetInformation`，KB3080149 才有该导出（与 tauri-apps/tauri#5163 的结论一致）；CI 的导入检查把它作为 warning，ProcessPrng / bcryptprimitives / combase 等仍是 fatal。

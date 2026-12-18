@@ -13,7 +13,7 @@
   - `crates/src-tauri`：Tauri 命令桥 + 单实例插件 + 文件对话框
 - 前端：`src/`（无 vue-router，`App.vue` 直接渲染 `Launcher.vue`；设置/关于为页面切换）
 - 版本：`package.json` / `tauri.conf.json` 当前 `0.1.0`；CI 发布时按 tag/日期覆盖版本号
-- 当前 HEAD：本轮 Windows 7 兼容修复提交（`git log -1`）；上一个功能提交 `101c624`（默认优先游戏目录 VCMP，AppData 仅回退）
+- 当前 HEAD：`3a4fb19`（Windows 7 兼容：Tauri 2.11 + win7 target + build-std + ctor/dtor 补丁 + 导入检查）；CI run `50326099913` 全绿（frontend / Linux tests / Windows win7 构建与导入检查通过）；上一个功能提交 `101c624`（默认优先游戏目录 VCMP，AppData 仅回退）
 - 已发布稳定版：v0.1.0、v0.1.1、v0.1.2、v0.1.3、v0.1.5、v0.1.6、v0.1.7、v0.1.8（v0.1.4 因未提交 Cargo.lock 失败，未产出）
 - Nightly：tag `nightly`（prerelease），当前停在 `0.1.0-nightly.20261213` 旧构建，需要用 `nightly-*` 标签重新触发
 - Release 页面：<https://github.com/tianxiu2b2t/vcmp_launcher_v3/releases>

@@ -74,7 +74,7 @@ jobs:
           $changes = (git log --pretty=format:"- %s (%h)" $range) -join "`n"
           if (-not $changes) { $changes = "- No new commits since the previous nightly." }
           $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm')
-          $body = "Nightly $version`nCommit: $env:GITHUB_SHA`nBuilt: $stamp UTC`n`n### Changes since previous nightly`n$changes`n`nFull changelog: https://github.com/tianxiu2b2t/vcmp_launcher_v3/blob/main/CHANGELOG.md"
+          $body = "Nightly $version`nCommit: $env:GITHUB_SHA`nBuilt: $stamp UTC`n`n### Changes since previous nightly`n$changes`n`nFull changelog: https://github.com/tianxiu2b2t/vcmp_launcher_v3/blob/main/CHANGELOG.md`n`n### Windows 7 prerequisites`n- 64-bit Windows 7 SP1 + KB3080149 (https://www.microsoft.com/en-us/download/details.aspx?id=48636)`n- WebView2 Runtime 109 (the last version supporting Windows 7)"
           Set-Content nightly-notes.md $body -Encoding utf8
           Write-Output "version=$version"
 

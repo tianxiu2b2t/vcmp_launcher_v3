@@ -72,7 +72,7 @@ jobs:
           $changes = (git log --pretty=format:"- %s (%h)" -n 40 $range) -join "`n"
           if (-not $changes) { $changes = "- No changes." }
           $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm')
-          $body = "Stable release v$version`nCommit: $env:GITHUB_SHA`nBuilt: $stamp UTC`n`n### Changes`n$changes`n`nFull changelog: https://github.com/tianxiu2b2t/vcmp_launcher_v3/blob/main/CHANGELOG.md"
+          $body = "Stable release v$version`nCommit: $env:GITHUB_SHA`nBuilt: $stamp UTC`n`n### Changes`n$changes`n`nFull changelog: https://github.com/tianxiu2b2t/vcmp_launcher_v3/blob/main/CHANGELOG.md`n`n### Windows 7 prerequisites`n- 64-bit Windows 7 SP1 + KB3080149 (https://www.microsoft.com/en-us/download/details.aspx?id=48636)`n- WebView2 Runtime 109 (the last version supporting Windows 7)"
           Set-Content release-notes.md $body -Encoding utf8
 
       - name: Build vcmp_core (i686, Windows 7)
