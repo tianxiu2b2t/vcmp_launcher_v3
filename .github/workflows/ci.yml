@@ -115,7 +115,18 @@ jobs:
           TAURI_ENV_PLATFORM: windows
           TAURI_ENV_ARCH: x86_64
           TAURI_ENV_FAMILY: windows
-        run: cargo build -p vcmp_launcher --release --bins --target x86_64-win7-windows-msvc --features tauri/custom-protocol -Z build-std=std --locked
+        run: |
+          $ErrorActionPreference = 'Continue'
+          cargo build -p vcmp_launcher --release --bins --target x86_64-win7-windows-msvc --features tauri/custom-protocol -Z build-std=std --locked 2>&1 | Tee-Object -FilePath tauri-build.log
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            $tail = (Get-Content tauri-build.log -Tail 120) -join "`n"
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("### Tauri build failed`n" + $tail)
+            $message = if ($tail.Length -gt 12000) { $tail.Substring($tail.Length - 12000) } else { $tail }
+            $escaped = $message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Host "::error title=Tauri build failed::$escaped"
+            exit $code
+          }
 
       - uses: ilammy/msvc-dev-cmd@v1
         with:
