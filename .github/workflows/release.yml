@@ -11,6 +11,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -24,6 +25,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Check SignPath configuration
+        shell: pwsh
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          SIGNPATH_SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+        run: |
+          $missing = @()
+          if (-not $env:SIGNPATH_API_TOKEN) { $missing += 'secrets.SIGNPATH_API_TOKEN' }
+          if (-not $env:SIGNPATH_ORGANIZATION_ID) { $missing += 'vars.SIGNPATH_ORGANIZATION_ID' }
+          if (-not $env:SIGNPATH_PROJECT_SLUG) { $missing += 'vars.SIGNPATH_PROJECT_SLUG' }
+          if (-not $env:SIGNPATH_SIGNING_POLICY_SLUG) { $missing += 'vars.SIGNPATH_SIGNING_POLICY_SLUG' }
+          if ($missing.Count -gt 0) {
+            Write-Host "::error title=SignPath not configured::Missing $($missing -join ', '). See docs/SIGNPATH.md"
+            exit 1
+          }
 
       - uses: pnpm/action-setup@v4
         with:
@@ -73,17 +92,50 @@ jobs:
           if (-not $changes) { $changes = "- No changes." }
           $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm')
           "VCMP_BUILD_DATE=$stamp UTC" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          $body = "Stable release v$version`nCommit: $env:GITHUB_SHA`nBuilt: $stamp UTC`n`n### Changes`n$changes`n`nFull changelog: https://github.com/tianxiu2b2t/vcmp_launcher_v3/blob/main/CHANGELOG.md`n`n### Windows 7 prerequisites`n- 64-bit Windows 7 SP1 + KB3080149 (https://www.microsoft.com/en-us/download/details.aspx?id=48636)`n- WebView2 Runtime 109 (the last version supporting Windows 7)"
+          $body = "Stable release v$version`nCommit: $env:GITHUB_SHA`nBuilt: $stamp UTC`nCode signing: SignPath.io`n`n### Changes`n$changes`n`nFull changelog: https://github.com/tianxiu2b2t/vcmp_launcher_v3/blob/main/CHANGELOG.md`n`n### Windows 7 prerequisites`n- 64-bit Windows 7 SP1 + KB3080149 (https://www.microsoft.com/en-us/download/details.aspx?id=48636)`n- WebView2 Runtime 109 (the last version supporting Windows 7)"
           Set-Content release-notes.md $body -Encoding utf8
 
       - name: Build vcmp_core (i686, Windows 7)
         run: cargo build -p vcmp_core --release --target i686-win7-windows-msvc -Z build-std=std --locked
 
-      - name: Stage vcmp_core for embedding
+      - name: Stage vcmp_core for SignPath
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force signing/vcmp-core | Out-Null
+          Copy-Item target/i686-win7-windows-msvc/release/vcmp_core.exe signing/vcmp-core/vcmp_core.exe
+
+      - name: Upload unsigned vcmp_core
+        id: upload-vcmp-core
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-vcmp-core-${{ github.run_id }}
+          path: signing/vcmp-core/*.exe
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign vcmp_core with SignPath
+        id: sign-vcmp-core
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload-vcmp-core.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signing/vcmp-core-signed
+
+      - name: Stage signed vcmp_core for embedding
+        shell: pwsh
+        run: |
+          $signedCore = Get-ChildItem -Path signing/vcmp-core-signed -Recurse -Filter vcmp_core.exe | Select-Object -First 1
+          if (-not $signedCore) {
+            Write-Error "SignPath did not return vcmp_core.exe"
+            exit 1
+          }
           New-Item -ItemType Directory -Force build | Out-Null
-          Copy-Item target/i686-win7-windows-msvc/release/vcmp_core.exe build/vcmp_core.exe
+          Copy-Item $signedCore.FullName build/vcmp_core.exe
+          Copy-Item $signedCore.FullName signing/vcmp_core-signed.exe
 
       - name: Test launcher_core
         run: cargo test -p launcher_core --locked
@@ -124,12 +176,56 @@ jobs:
         shell: pwsh
         run: ./scripts/verify-win7-imports.ps1 target/x86_64-win7-windows-msvc/release/vcmp_launcher.exe build/vcmp_core.exe
 
-      - name: Prepare versioned artifacts
+      - name: Stage launcher for SignPath
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force signing/vcmp-launcher | Out-Null
+          Copy-Item target/x86_64-win7-windows-msvc/release/vcmp_launcher.exe signing/vcmp-launcher/vcmp_launcher.exe
+
+      - name: Upload unsigned launcher
+        id: upload-vcmp-launcher
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-vcmp-launcher-${{ github.run_id }}
+          path: signing/vcmp-launcher/*.exe
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign launcher with SignPath
+        id: sign-vcmp-launcher
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload-vcmp-launcher.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signing/vcmp-launcher-signed
+
+      - name: Prepare signed versioned artifacts
         shell: pwsh
         run: |
           $version = $env:VERSION
-          Copy-Item target/x86_64-win7-windows-msvc/release/vcmp_launcher.exe "vcmp_launcher-$version.exe"
-          Copy-Item build/vcmp_core.exe "vcmp_core-$version.exe"
+          $signedLauncher = Get-ChildItem -Path signing/vcmp-launcher-signed -Recurse -Filter vcmp_launcher.exe | Select-Object -First 1
+          $signedCore = Get-Item signing/vcmp_core-signed.exe -ErrorAction SilentlyContinue
+          if (-not $signedLauncher) { Write-Error "SignPath did not return vcmp_launcher.exe"; exit 1 }
+          if (-not $signedCore) { Write-Error "signed vcmp_core.exe missing"; exit 1 }
+          Copy-Item $signedLauncher.FullName "vcmp_launcher-$version.exe"
+          Copy-Item $signedCore.FullName "vcmp_core-$version.exe"
+
+      - name: Verify Authenticode signatures
+        shell: pwsh
+        run: |
+          $files = @("vcmp_launcher-$env:VERSION.exe", "vcmp_core-$env:VERSION.exe")
+          foreach ($file in $files) {
+            $sig = Get-AuthenticodeSignature -FilePath $file
+            Write-Host "$file -> $($sig.Status) / $($sig.SignerCertificate.Subject)"
+            if ($sig.Status -ne 'Valid') {
+              Write-Error "Invalid Authenticode signature for ${file}: $($sig.Status)"
+              exit 1
+            }
+          }
 
       - name: Publish stable release
         uses: softprops/action-gh-release@v2
