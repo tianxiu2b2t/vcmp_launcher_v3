@@ -6,6 +6,14 @@ members = [
 ]
 resolver = "3"
 
+[patch.crates-io]
+# Windows 7 目标（x86_64/i686-win7-windows-msvc）的 target_vendor 是 "win7"，
+# 而 ctor 0.8 / dtor 0.3 只认 target_vendor = "pc"，会在 tauri-utils 的 #[ctor] 处报
+# “#[ctor]/#[dtor] is not supported on the current target”。
+# vendor/ 下只把 win7 加进它们的 Windows 目标判断，链接段仍是 .CRT$XCU。
+ctor = { path = "vendor/ctor" }
+dtor = { path = "vendor/dtor" }
+
 
 [profile.dev]
 # inherits = "release"  # 在开发时也使用发布优化

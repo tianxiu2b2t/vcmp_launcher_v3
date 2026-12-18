@@ -11,6 +11,7 @@
 - vcmp_core 去掉 clap（clap → anstream → windows-sys 0.61），改为 main.rs 内手工解析参数；兼容启动器使用的 `--gta-exe/--dll-file/--username/--ip/--port/--password`（密码短参为 `-P`）。
 - `.cargo/config.toml` 不再给 `*-pc-windows-msvc` 强制 `/SUBSYSTEM:CONSOLE`（截图里黑色控制台窗口的来源）；只给 `*-win7-windows-msvc` 设置子系统 6.01 和 `+crt-static`。
 - CI / nightly / release 的 Windows 构建改用 nightly-2026-10-05 + rust-src，目标 `i686-win7-windows-msvc`（vcmp_core）与 `x86_64-win7-windows-msvc`（launcher），加 `-Z build-std=std`；launcher 直接 `cargo build --features tauri/custom-protocol`，不再使用会拒绝 Tier-3 目标的 `pnpm tauri build`。
+- 新增 `vendor/ctor`、`vendor/dtor` 本地补丁（根 `Cargo.toml` 的 `[patch.crates-io]`）：ctor 0.8 / dtor 0.3 只认 `target_vendor = "pc"`，在 win7 目标上报 `#[ctor]/#[dtor] is not supported on the current target`（tauri-utils 用它缓存 exe 路径）；补丁只把 `target_vendor = "win7"` 加进 Windows 目标判断，链接段仍是 `.CRT$XCU`。
 - 新增 `scripts/verify-win7-imports.ps1`：CI 用 `dumpbin /IMPORTS` 检查产物不得导入 `combase.dll` / `bcryptprimitives.dll` / `ProcessPrng` / `EventSetInformation` 等 Win8+ API。
 
 ### 验证

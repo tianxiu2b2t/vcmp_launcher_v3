@@ -7,7 +7,7 @@
 - 工作目录：`/develop/vcmp/vcmp_launcher_v3`
 - 仓库：`git@github.com:tianxiu2b2t/vcmp_launcher_v3.git`，分支 `main`（v2 仓库的 `v3` 分支已删除，`v2` 仅保留作历史 remote）
 - 技术栈：Rust workspace + **Tauri 2.11.6** + Vue 3 + TypeScript + Vite + vue-i18n
-  - **Windows 7 兼容锁定（重要）**：Tauri 2.12 起 `windows` 0.62 / `windows-sys` 0.61 会链接 Win8+ 才有的 `combase.dll`，Win7 直接无法启动。当前锁在 Tauri 2.11.6 / wry 0.55.1 / tao 0.35.3 / webview2-com 0.38.2 / windows 0.61.3 / windows-core 0.61.2 / windows-sys 0.60.2 / tokio 1.47.5 / mio 1.0.4 / socket2 0.6.2 / schannel 0.1.27 / softbuffer 0.4.6 / rustls-platform-verifier 0.6.1 / iana-time-zone 0.1.63。不要 `cargo update` 这些包，也不要升 Tauri 2.12+。
+  - **Windows 7 兼容锁定（重要）**：Tauri 2.12 起 `windows` 0.62 / `windows-sys` 0.61 会链接 Win8+ 才有的 `combase.dll`，Win7 直接无法启动。当前锁在 Tauri 2.11.6 / wry 0.55.1 / tao 0.35.3 / webview2-com 0.38.2 / windows 0.61.3 / windows-core 0.61.2 / windows-sys 0.60.2 / tokio 1.47.5 / mio 1.0.4 / socket2 0.6.2 / schannel 0.1.27 / softbuffer 0.4.6 / rustls-platform-verifier 0.6.1 / iana-time-zone 0.1.63。不要 `cargo update` 这些包，也不要升 Tauri 2.12+。另有 `vendor/ctor`、`vendor/dtor`（根 `Cargo.toml` 的 `[patch.crates-io]`）：win7 目标的 `target_vendor = "win7"` 不被 ctor 0.8 / dtor 0.3 的编译期目标判断接受，补丁只加入 win7 这个 vendor（链接段不变）。
   - `crates/launcher_core`：配置、数据库、服务器查询、下载/安装、启动
   - `crates/vcmp_core`：i686 Windows 注入器（CreateProcessW + LoadLibraryW）
   - `crates/src-tauri`：Tauri 命令桥 + 单实例插件 + 文件对话框
@@ -148,7 +148,8 @@ VC:MP 客户端配置优先级（`vcmp_config_path`）：
 9. 路径：启动器数据只在 `.vcmp`；VC:MP 配置默认游戏目录，AppData 回退；用户明确不喜欢默认写 AppData。
 10. v2 仓库：不要再往 `vcmp_launcher_v2` 推 `v3` 分支。
 11. **Windows 7 报「无法定位程序输入点 ProcessPrng 于 bcryptprimitives.dll」**：根因是 Rust std 1.78+ 默认目标静态导入 Win10 的 `bcryptprimitives!ProcessPrng`；Tauri 2.12 起又叠加 `windows` 0.62 / `windows-sys` 0.61 链接 Win8+ 的 `combase.dll`。修复 = Tauri 2.11.6 + windows-rs 0.61/0.60 + 用 `*-win7-windows-msvc` 目标 + `-Z build-std=std`（std 在 win7 目标下改用 advapi32!RtlGenRandom）。另外 Win7 仍需 **WebView2 Runtime 109**（微软最后支持 Win7 的版本）；Tauri 2.11 的 bootstrapper/msi 在 Win7 上已不能安装，需用户手动装旧版 Evergreen/离线安装包。
-12. 之前 `.cargo/config.toml` 给 `*-pc-windows-msvc` 加了 `/SUBSYSTEM:CONSOLE`，导致 Tauri GUI release 也带黑色控制台窗口（截图里那个黑框）。现已改为只给 win7 目标设置：launcher `/SUBSYSTEM:WINDOWS,6.01`、vcmp_core `/SUBSYSTEM:CONSOLE,6.01`，并加 `+crt-static`。
+12. **win7 目标专属编译坑**：`target_vendor = "win7"` 会让只认 `pc` 的宏/链接段判断失败。已发现 `ctor`（tauri-utils 的 `starting_binary`）会在编译期报 `#[ctor]/#[dtor] is not supported on the current target`，用 `vendor/ctor`+`vendor/dtor` 补丁解决。以后新增依赖若在 win7 目标编译失败，先搜 `target_vendor = "pc"` / `compile_error!` 这类目标判断。
+13. 之前 `.cargo/config.toml` 给 `*-pc-windows-msvc` 加了 `/SUBSYSTEM:CONSOLE`，导致 Tauri GUI release 也带黑色控制台窗口（截图里那个黑框）。现已改为只给 win7 目标设置：launcher `/SUBSYSTEM:WINDOWS,6.01`、vcmp_core `/SUBSYSTEM:CONSOLE,6.01`，并加 `+crt-static`。
 
 ## 10. 待办 / 后续
 
