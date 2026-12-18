@@ -148,7 +148,7 @@ VC:MP 客户端配置优先级（`vcmp_config_path`）：
 9. 路径：启动器数据只在 `.vcmp`；VC:MP 配置默认游戏目录，AppData 回退；用户明确不喜欢默认写 AppData。
 10. v2 仓库：不要再往 `vcmp_launcher_v2` 推 `v3` 分支。
 11. **Windows 7 报「无法定位程序输入点 ProcessPrng 于 bcryptprimitives.dll」**：根因是 Rust std 1.78+ 默认目标静态导入 Win10 的 `bcryptprimitives!ProcessPrng`；Tauri 2.12 起又叠加 `windows` 0.62 / `windows-sys` 0.61 链接 Win8+ 的 `combase.dll`。修复 = Tauri 2.11.6 + windows-rs 0.61/0.60 + 用 `*-win7-windows-msvc` 目标 + `-Z build-std=std`（std 在 win7 目标下改用 advapi32!RtlGenRandom）。另外 Win7 仍需 **WebView2 Runtime 109**（微软最后支持 Win7 的版本）；Tauri 2.11 的 bootstrapper/msi 在 Win7 上已不能安装，需用户手动装旧版 Evergreen/离线安装包。
-12. **win7 目标专属编译坑**：`target_vendor = "win7"` 会让只认 `pc` 的宏/链接段判断失败。已发现 `ctor`（tauri-utils 的 `starting_binary`）会在编译期报 `#[ctor]/#[dtor] is not supported on the current target`，用 `vendor/ctor`+`vendor/dtor` 补丁解决。以后新增依赖若在 win7 目标编译失败，先搜 `target_vendor = "pc"` / `compile_error!` 这类目标判断。
+12. **win7 目标专属编译坑**：`target_vendor = "win7"` 会让只认 `pc` 的宏/链接段判断失败。已发现 `ctor`（tauri-utils 的 `starting_binary`）会在编译期报 `#[ctor]/#[dtor] is not supported on the current target`，用 `vendor/ctor`+`vendor/dtor` 补丁解决。以后新增依赖若在 win7 目标编译失败，先搜 `target_vendor = "pc"` / `compile_error!` 这类目标判断。旧版 `windows-targets/windows_*_msvc`（0.42/0.48）的 build.rs 只认精确 triple，会报 `LNK1181: cannot open input file 'windows.0.48.5.lib'`；当前已把 winapi-util 的 windows-sys 边在 Cargo.lock 里调到 0.60.2，Windows 图里只剩 windows-sys 0.59/0.60.2（windows-targets 0.52.6/0.53.5）。
 13. 之前 `.cargo/config.toml` 给 `*-pc-windows-msvc` 加了 `/SUBSYSTEM:CONSOLE`，导致 Tauri GUI release 也带黑色控制台窗口（截图里那个黑框）。现已改为只给 win7 目标设置：launcher `/SUBSYSTEM:WINDOWS,6.01`、vcmp_core `/SUBSYSTEM:CONSOLE,6.01`，并加 `+crt-static`。
 
 ## 10. 待办 / 后续
