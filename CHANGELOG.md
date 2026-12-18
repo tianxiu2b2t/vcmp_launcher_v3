@@ -3,6 +3,19 @@
 > 记录本仓库的实际改动，**精确到时间（时区 UTC，括号内为 UTC+8）**。
 > 格式：`## [YYYY-MM-DD HH:MM UTC (HH:MM UTC+8)] 标题`，下面按「新增 / 修改 / 验证 / 备注」列出具体内容。
 
+## [2026-12-18 20:10 UTC (2026-12-19 04:10 UTC+8)] v0.2.1：点击服务器行刷新该服务器信息
+
+### 修改
+- 点击服务器表格行（不含 Ctrl/Cmd 多选）时异步 ping 该服务器（3000ms），成功后原地更新该行、选中详情和玩家列表；失败时把该行标记为离线（保留行，不消失）。
+- 同一行正在刷新时忽略重复点击（`refreshingServerKeys`），避免并发 ping 同一服务器。
+- 版本号改为 **0.2.1**：`package.json`、`crates/src-tauri/tauri.conf.json`、`crates/src-tauri/Cargo.toml`、`crates/launcher_core/Cargo.toml`、`crates/vcmp_core/Cargo.toml`、`Cargo.lock`。
+
+### 验证
+- `pnpm build` 通过；workflow YAML 语法检查通过；`cargo metadata --locked` 通过。
+
+### 备注
+- v0.2.0 标签已先行推送（不含“点击行刷新”改动）；本提交作为 v0.2.1 补丁发布。
+
 ## [2026-12-18 20:05 UTC (2026-12-19 04:05 UTC+8)] v0.2.0：点击互联网/官方标签自动刷新；版本号 0.2.0（SignPath 暂缓）
 
 ### 修改

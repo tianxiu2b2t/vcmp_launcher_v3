@@ -12,7 +12,7 @@
   - `crates/vcmp_core`：i686 Windows 注入器（CreateProcessW + LoadLibraryW）
   - `crates/src-tauri`：Tauri 命令桥 + 单实例插件 + 文件对话框
 - 前端：`src/`（无 vue-router，`App.vue` 直接渲染 `Launcher.vue`；设置/关于为页面切换）
-- 版本：`package.json` / `tauri.conf.json` / 三个 workspace crate 当前 `0.2.0`；CI 发布时按 tag/日期覆盖 `tauri.conf.json` 和 `package.json` 版本号（`Cargo.toml` 不随 tag 改，关于页用 `tauri.conf.json` 的版本）
+- 版本：`package.json` / `tauri.conf.json` / 三个 workspace crate 当前 `0.2.1`；CI 发布时按 tag/日期覆盖 `tauri.conf.json` 和 `package.json` 版本号（`Cargo.toml` 不随 tag 改，关于页用 `tauri.conf.json` 的版本）
 - 当前 HEAD：`0ad7704`（互联网/官方标签点击自动刷新；SignPath 暂缓并恢复无签名 release；版本号 0.2.0）。此前：`b2e4314` 曾接入 SignPath 两阶段签名（已撤销）；`66ff641` 收藏地址校验修复 + 服务器表格列宽拖动/记忆；`18376a8` 标题栏/switchbar 抖动修复 + 启动 profile 选择 + 关于页构建信息 + 重复启动提示音；`300ca8b` 设置页 switchbar 分节/可选来源迁移/隐藏引导配置 `.vcmp_launcher.toml`/首次启动关于/隐藏 vcmp_core 控制台；`1b7968d` 迁移 `%APPDATA%\VCMP\04beta` 运行数据到 `game_data`；`7e04ecd` VC:MP 配置固定托管 + 内置默认配置 + 自定义 ROOT；`3a4fb19` Windows 7 兼容
 - 已发布稳定版：v0.1.0、v0.1.1、v0.1.2、v0.1.3、v0.1.5、v0.1.6、v0.1.7、v0.1.8（v0.1.4 因未提交 Cargo.lock 失败，未产出）
 - Nightly：tag `nightly`（prerelease），当前停在 `0.1.0-nightly.20261213` 旧构建，需要用 `nightly-*` 标签重新触发
@@ -101,7 +101,7 @@ VC:MP 运行数据迁移（`launcher_core::appdata_migration`，启动时自动�
 - 客户端：内置 build 表（0.4.7.1 / 0.4.7.0 / 04rel006 / 04rel005 / 04rel004 / 04rel003），状态与安装；下载/全部下载/取消；旧目录扫描
 - 加入服务器：按服务器 `version` 自动匹配；缺版本在对话框内下载并显示进度；无密码不显示密码框；对话框内可选玩家配置（profile）作为本次 `--username`（不改设置默认值）
 - 玩家 profiles（设置页管理 + 启动对话框选择；无 profile 时启动按钮禁用）
-- 服务器表支持拖动表头右边缘调整列宽并持久化；收藏编辑/添加共用 host:port 校验
+- 服务器表支持拖动表头右边缘调整列宽并持久化；收藏编辑/添加共用 host:port 校验；点击服务器行会重新 ping 并原地更新/标记离线
 - 设置页：switchbar 分节（游戏 → 数据目录 → 外观 → 客户端配置 → 网络 → 客户端版本）；游戏路径/浏览、外观（主题/强调色/字号/CSS）、网络/代理、VC:MP 配置编辑（固定 `<ROOT>/game_data/vcmp_config.txt`）、数据目录（ROOT）自定义（写 `.vcmp_launcher.toml`，重启生效）、可选来源目录迁移运行数据按钮
 - 关于页：版本 + 构建日期 + git 短哈希（`get_build_info`；构建时由 `crates/src-tauri/build.rs` 注入 `VCMP_BUILD_DATE` / `VCMP_GIT_COMMIT`）、功能、链接
 - 单实例：`tauri-plugin-single-instance`，重复启动时 Windows 用 `MessageBeep(MB_ICONINFORMATION)` 播放系统提示音，并聚焦已有窗口
@@ -183,7 +183,7 @@ VC:MP 运行数据迁移（`launcher_core::appdata_migration`，启动时自动�
 ## 10. 待办 / 后续
 
 - Nightly 需要重新触发：`git tag nightly-YYYYMMDD && git push origin nightly-YYYYMMDD`，让 `nightly` 追上最新功能（nightly 工作流当前不签名）
-- v0.2.0 发版：`git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0`（无签名 release；SignPath 暂缓）。之后检查 Actions 的 Windows stable release 和 Release 资源。
+- v0.2.0 已打标签并无签名发布（在“点击服务器行刷新”之前打 tag）；v0.2.1 补丁需在 v0.2.0 release 完成后打 `v0.2.1` 标签，避免两个 release workflow 互相影响发布说明/最新版本。
 - 若用户在 `D:\apps\vcmp` 的安装看不到最新功能，确认其 Release 版本 ≥ v0.1.5；v0.1.8 已含单实例/自定义路径/日志修复
 - 启动失败排查：先看 `.vcmp\logs\YYYY-MM-DD.log` 和 `%APPDATA%\VCMP\04beta\debuglog.txt`；若日志有 `Launching vcmp-core ...` 且 debuglog 有 `Injecting phase`，说明游戏已拉起，问题在游戏/服务器连接，不是启动器
 - 可考虑：更细的下载队列/暂停、服务器密码收藏、稳定版自动更新（当前未做）

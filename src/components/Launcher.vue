@@ -669,8 +669,50 @@ function join() {
     }
 }
 
+const refreshingServerKeys = new Set<string>();
+
+function updateServerInfo(next: ServerInfo) {
+    const key = keyOf(next);
+    const update = (list: ServerInfo[]) => {
+        const index = list.findIndex((item) => keyOf(item) === key);
+        if (index !== -1) list[index] = next;
+    };
+    update(internetServers.value);
+    update(favourites.value);
+    update(history.value);
+    if (selected.value && keyOf(selected.value) === key) {
+        selected.value = next;
+    }
+}
+
+async function refreshServer(server: ServerInfo) {
+    const key = keyOf(server);
+    if (refreshingServerKeys.has(key)) return;
+    refreshingServerKeys.add(key);
+    try {
+        const fresh = await pingServer(server.server, 3000);
+        updateServerInfo({ ...fresh, server: server.server });
+    } catch {
+        if (!server.offline) {
+            updateServerInfo({
+                ...server,
+                offline: true,
+                players: 0,
+                maxplayers: 0,
+                players_list: [],
+                elapsed: { secs: 9999, nanos: 0 },
+            });
+        }
+    } finally {
+        refreshingServerKeys.delete(key);
+    }
+}
+
 function onRowClick(server: ServerInfo, event: MouseEvent) {
     selected.value = server;
+    if (!event.ctrlKey && !event.metaKey) {
+        void refreshServer(server);
+    }
     if (tab.value !== 'favourites') {
         multiKeys.value.clear();
         return;
