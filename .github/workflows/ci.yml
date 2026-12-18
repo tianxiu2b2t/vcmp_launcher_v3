@@ -120,9 +120,12 @@ jobs:
           cargo build -p vcmp_launcher --release --bins --target x86_64-win7-windows-msvc --features tauri/custom-protocol -Z build-std=std --locked 2>&1 | Tee-Object -FilePath tauri-build.log
           $code = $LASTEXITCODE
           if ($code -ne 0) {
-            $tail = (Get-Content tauri-build.log -Tail 120) -join "`n"
+            $lines = @(Get-Content tauri-build.log)
+            $tail = ($lines | Select-Object -Last 200) -join "`n"
             Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("### Tauri build failed`n" + $tail)
-            $message = if ($tail.Length -gt 12000) { $tail.Substring($tail.Length - 12000) } else { $tail }
+            $hits = @($lines | Select-String -Pattern 'error(\[|:)|LINK :|fatal error|LNK[0-9]{4}|unresolved external|undefined reference|failed to' | ForEach-Object { $_.Line })
+            $message = if ($hits.Count -gt 0) { ($hits | Select-Object -Last 40) -join "`n" } else { ($lines | Select-Object -Last 20) -join "`n" }
+            if ($message.Length -gt 3500) { $message = $message.Substring($message.Length - 3500) }
             $escaped = $message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
             Write-Host "::error title=Tauri build failed::$escaped"
             exit $code
