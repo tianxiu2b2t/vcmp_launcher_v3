@@ -13,6 +13,24 @@ pub fn unpack() {
 
 pub fn init() {
     unpack();
+
+    // 先把旧 %APPDATA%\VCMP\04beta 里的数据（配置/日志/serverlogs/store 等）
+    // 迁移到 <ROOT>/game_data；必须在 ensure_default 之前，避免默认配置先占位。
+    let migration = crate::appdata_migration::migrate_appdata_data();
+    if migration.copied_files > 0 || migration.copied_dirs > 0 {
+        event!(
+            tracing::Level::INFO,
+            "Migrated AppData VC:MP data from {:?}: {} files, {} dirs (skipped {})",
+            migration.source,
+            migration.copied_files,
+            migration.copied_dirs,
+            migration.skipped
+        );
+    }
+    for error in &migration.errors {
+        event!(tracing::Level::WARN, "AppData migration: {}", error);
+    }
+
     if let Err(error) = crate::vcmp_config::ensure_default() {
         event!(
             tracing::Level::ERROR,

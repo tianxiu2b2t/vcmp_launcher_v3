@@ -136,14 +136,17 @@
         "vcmpSaved": "已保存",
         "vcmpHint": "由启动器保存在 <数据目录>/game_data/vcmp_config.txt（启动时会硬链接到客户端版本目录），直接编辑 key/value 行。",
         "dataRootTitle": "数据目录（ROOT）",
-        "dataRootHint": "启动器的 config.toml、客户端版本、game_data、appdata.db、日志都放在这里。可设置自定义目录，重启启动器后生效；现有数据不会自动迁移。",
+        "dataRootHint": "启动器的 config.toml、客户端版本、game_data、appdata.db、日志都放在这里。可设置自定义目录，重启启动器后生效；现有数据不会自动迁移。启动时会自动把 %APPDATA%\\VCMP\\04beta 中缺少的文件复制到 game_data（不覆盖已有文件），也可以点下方按钮再次迁移。",
         "dataRootApply": "应用",
         "dataRootReset": "恢复默认",
         "dataRootSaved": "已保存，重启启动器后生效",
         "dataRootUnchanged": "未更改",
         "dataRootRestart": "重启启动器后使用新的数据目录。",
         "dataRootLocked": "当前数据目录由 --root 或环境变量 VCMP_LAUNCHER_ROOT 指定。",
-        "dataRootPointer": "指针文件：{path}"
+        "dataRootPointer": "指针文件：{path}",
+        "dataRootMigrate": "从 AppData 迁移",
+        "dataRootMigrateNone": "没有找到 %APPDATA%\\VCMP\\04beta",
+        "dataRootMigrateDone": "已迁移 {files} 个文件、{dirs} 个目录（跳过 {skipped}）"
     },
     "about": {
         "title": "关于",

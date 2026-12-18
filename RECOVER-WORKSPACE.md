@@ -76,6 +76,13 @@ VC:MP 客户端配置（`launcher_core::vcmp_config`）：
 2. 启动时 `link::create_symlink` 把 `<ROOT>\versions\<版本>\vcmp_config.txt` 硬链接到它，游戏客户端（从版本目录加载 `vcmp-game.dll`）实际读的就是这份文件；设置页保存直接写 game_data 中的文件。
 3. 不再读取/写入 `<GTA:VC>\VCMP\*` 或 `%APPDATA%\VCMP\*` 的旧配置；`[game] vcmp_config` 字段已删除（旧配置文件中的该键会被 serde 忽略）。
 
+旧 AppData 数据迁移（`launcher_core::appdata_migration`，启动时自动执行；也可在设置页点“从 AppData 迁移”/命令 `migrate_appdata`）：
+
+- 来源：`%APPDATA%\VCMP\04beta` 下的条目（`.appdata` 跳过；符号链接跳过）。
+- 目标：`<ROOT>\game_data`；只复制目标缺失的文件/目录；已有非空文件不覆盖；目标为空文件允许覆盖。
+- 如果目标 `vcmp_config.txt` 仍等于内置默认配置、而来源里有非空且不同的配置，用来源配置覆盖（优先保留用户旧配置，解决之前版本已经写入默认配置的情况）。
+- 不删除来源目录；迁移在 `launch::init` 中 `ensure_default` 之前执行，每次启动都会补充缺失项（幂等）。
+
 旧目录资源扫描（“搜索旧目录”）会看：`%APPDATA%\VCMP`、旧启动器 `appdata\versions`、游戏目录 `VCMP\*`，把带 `version.txt` / `vcmp-game.dll` 的客户端复制进 `.vcmp\versions`。
 
 ## 4. 主要功能
@@ -86,13 +93,13 @@ VC:MP 客户端配置（`launcher_core::vcmp_config`）：
 - 客户端：内置 build 表（0.4.7.1 / 0.4.7.0 / 04rel006 / 04rel005 / 04rel004 / 04rel003），状态与安装；下载/全部下载/取消；旧目录扫描
 - 加入服务器：按服务器 `version` 自动匹配；缺版本在对话框内下载并显示进度；无密码不显示密码框
 - 玩家 profiles（设置页）
-- 设置页：外观（主题/强调色/字号/CSS）、游戏路径/浏览、网络/代理、VC:MP 配置编辑（固定 `<ROOT>/game_data/vcmp_config.txt`）、数据目录（ROOT）自定义（写 `vcmp_root.txt`，重启生效）
+- 设置页：外观（主题/强调色/字号/CSS）、游戏路径/浏览、网络/代理、VC:MP 配置编辑（固定 `<ROOT>/game_data/vcmp_config.txt`）、数据目录（ROOT）自定义（写 `vcmp_root.txt`，重启生效）、从 AppData 迁移旧数据按钮
 - 关于页：版本（Tauri `getVersion()`）、功能、链接
 - 单实例：`tauri-plugin-single-instance`，重复启动聚焦已有窗口
 
 ## 5. 关键后端命令（src-tauri/bridge.rs）
 
-`get_config` / `set_config`、`fetch_internet_servers`、`ping_server`、`pick_game_exe`、`list_versions`、`list_installed_versions`、`scan_legacy_versions`、`download_version`、`cancel_download`、`random_object_id`、`list_favourites` / `add_favourite` / `remove_favourite`、`list_history`、`read_vcmp_config` / `save_vcmp_config`（无 path 参数，固定 game_data/vcmp_config.txt）、`get_data_root` / `set_data_root` / `pick_data_root`、`launch`。
+`get_config` / `set_config`、`fetch_internet_servers`、`ping_server`、`pick_game_exe`、`list_versions`、`list_installed_versions`、`scan_legacy_versions`、`download_version`、`cancel_download`、`random_object_id`、`list_favourites` / `add_favourite` / `remove_favourite`、`list_history`、`read_vcmp_config` / `save_vcmp_config`（无 path 参数，固定 game_data/vcmp_config.txt）、`migrate_appdata`、`get_data_root` / `set_data_root` / `pick_data_root`、`launch`。
 
 - 下载取消：`download_version` 用 `tokio::select!` + `Notify`，`cancel_download(echo_id)` 触发；前端在进度旁显示取消按钮。
 - 域名：`Server.ip` 现在是 `String`；查询用 `tokio::net::lookup_host`，启动前 `to_socket_addrs` 解析 IPv4。
@@ -154,6 +161,7 @@ VC:MP 客户端配置（`launcher_core::vcmp_config`）：
 12. **win7 目标专属编译坑**：`target_vendor = "win7"` 会让只认 `pc` 的宏/链接段判断失败。已发现 `ctor`（tauri-utils 的 `starting_binary`）会在编译期报 `#[ctor]/#[dtor] is not supported on the current target`，用 `vendor/ctor`+`vendor/dtor` 补丁解决。以后新增依赖若在 win7 目标编译失败，先搜 `target_vendor = "pc"` / `compile_error!` 这类目标判断。旧版 `windows-targets/windows_*_msvc`（0.42/0.48）的 build.rs 只认精确 triple，会报 `LNK1181: cannot open input file 'windows.0.48.5.lib'`；当前已把 winapi-util 的 windows-sys 边在 Cargo.lock 里调到 0.60.2，Windows 图里只剩 windows-sys 0.59/0.60.2（windows-targets 0.52.6/0.53.5）。
 13. 之前 `.cargo/config.toml` 给 `*-pc-windows-msvc` 加了 `/SUBSYSTEM:CONSOLE`，导致 Tauri GUI release 也带黑色控制台窗口（截图里那个黑框）。现已改为只给 win7 目标设置：launcher `/SUBSYSTEM:WINDOWS,6.01`、vcmp_core `/SUBSYSTEM:CONSOLE,6.01`，并加 `+crt-static`。
 14. **自定义 ROOT 的启动时机**：`constant::ROOT` 是 `LazyLock`，进程启动后不会变；设置页改 `vcmp_root.txt` 后必须重启启动器才生效（当前不自动迁移旧数据）。若用 `--root` 或 `VCMP_LAUNCHER_ROOT` 启动，设置页会锁定 ROOT 编辑并提示改启动参数/环境变量。设置 `set_data_root` 会先创建目标目录并做可写探测，再写指针文件。
+15. **%APPDATA%\VCMP\04beta 自动迁移**：不要改成“覆盖目标”或“删除来源”，否则会覆盖启动器里编辑过的配置。当前规则只补缺失/空文件（见 §3）；如果目标配置是内置默认而来源有用户配置，会优先用来源（用于升级已有 `.vcmp/game_data` 的情况）。`import_legacy_versions` 仍只负责把旧客户端目录复制到 `versions`，不要与数据迁移混在一起。
 
 ## 10. 待办 / 后续
 

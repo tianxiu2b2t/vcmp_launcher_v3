@@ -165,6 +165,9 @@
                     >
                         {{ $t('settings.dataRootReset') }}
                     </button>
+                    <button class="small" :disabled="migrating" @click="migrateLegacy">
+                        {{ $t('settings.dataRootMigrate') }}
+                    </button>
                 </div>
                 <p class="vcmp-hint">{{ $t('settings.dataRootHint') }}</p>
                 <p v-if="rootLocked" class="vcmp-hint warn">
@@ -178,6 +181,8 @@
                 <p class="vcmp-hint mono">
                     {{ $t('settings.dataRootPointer', { path: dataRoot?.pointer_file || '' }) }}
                 </p>
+                <p v-if="migrateStatus" class="ok">{{ migrateStatus }}</p>
+                <p v-if="migrateError" class="error">{{ migrateError }}</p>
             </section>
 
             <section class="card">
@@ -221,6 +226,7 @@ import { config } from '../constants';
 import {
     errorMessage,
     getDataRoot,
+    migrateAppdata,
     pickDataRoot,
     pickGameExe,
     readVcmpConfig,
@@ -244,6 +250,9 @@ const rootInput = ref('');
 const rootSaving = ref(false);
 const rootStatus = ref('');
 const rootError = ref('');
+const migrating = ref(false);
+const migrateStatus = ref('');
+const migrateError = ref('');
 const rootLocked = computed(
     () => dataRoot.value?.source === 'arg' || dataRoot.value?.source === 'env',
 );
@@ -283,6 +292,32 @@ async function applyRoot(value: string) {
         rootError.value = errorMessage(reason);
     } finally {
         rootSaving.value = false;
+    }
+}
+
+async function migrateLegacy() {
+    migrating.value = true;
+    migrateError.value = '';
+    migrateStatus.value = '';
+    try {
+        const report = await migrateAppdata();
+        if (!report.source) {
+            migrateStatus.value = t('settings.dataRootMigrateNone');
+        } else {
+            migrateStatus.value = t('settings.dataRootMigrateDone', {
+                files: report.copied_files,
+                dirs: report.copied_dirs,
+                skipped: report.skipped,
+            });
+            if (report.errors.length) {
+                migrateError.value = report.errors.join('\n');
+            }
+            await loadVcmp();
+        }
+    } catch (reason) {
+        migrateError.value = errorMessage(reason);
+    } finally {
+        migrating.value = false;
     }
 }
 

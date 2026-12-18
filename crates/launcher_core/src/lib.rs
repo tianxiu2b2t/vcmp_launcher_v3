@@ -1,3 +1,4 @@
+pub mod appdata_migration;
 pub mod builds;
 pub mod client;
 pub mod config;

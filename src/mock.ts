@@ -177,3 +177,13 @@ export function saveVcmpConfig(content: string) {
     };
 }
 
+export function migrateAppdata() {
+    return {
+        source: 'C:\\Users\\Administrator\\AppData\\Roaming\\VCMP\\04beta',
+        copied_files: 0,
+        copied_dirs: 0,
+        skipped: 0,
+        errors: [],
+    };
+}
+

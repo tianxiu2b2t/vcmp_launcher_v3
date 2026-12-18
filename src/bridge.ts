@@ -121,6 +121,19 @@ export async function saveVcmpConfig(content: string): Promise<VcmpConfigFile> {
     return await invoke('save_vcmp_config', { content });
 }
 
+export interface AppdataMigrationReport {
+    source: string | null;
+    copied_files: number;
+    copied_dirs: number;
+    skipped: number;
+    errors: string[];
+}
+
+export async function migrateAppdata(): Promise<AppdataMigrationReport> {
+    if (isMock) return mock.migrateAppdata();
+    return await invoke('migrate_appdata');
+}
+
 export interface DataRootInfo {
     current_root: string;
     default_root: string;

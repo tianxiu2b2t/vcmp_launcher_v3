@@ -192,6 +192,12 @@ pub fn save_vcmp_config(content: String) -> Result<VcmpConfigFile, String> {
     })
 }
 
+/// 手动把 %APPDATA%\VCMP\04beta 里尚未迁移的数据复制到 <ROOT>/game_data。
+#[tauri::command]
+pub fn migrate_appdata() -> launcher_core::appdata_migration::AppdataMigrationReport {
+    launcher_core::appdata_migration::migrate_appdata_data()
+}
+
 #[derive(serde::Serialize)]
 pub struct DataRootInfo {
     /// 本次启动实际使用的数据根。

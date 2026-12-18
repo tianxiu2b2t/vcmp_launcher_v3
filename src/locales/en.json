@@ -136,14 +136,17 @@
         "vcmpSaved": "Saved",
         "vcmpHint": "Managed by the launcher at <data root>/game_data/vcmp_config.txt (hard-linked into the client version directory on launch). Edit key/value lines directly.",
         "dataRootTitle": "Data directory (ROOT)",
-        "dataRootHint": "All launcher data (config.toml, versions, game_data, appdata.db, logs) lives under this directory. Set a custom directory and restart the launcher to apply; existing data is not moved automatically.",
+        "dataRootHint": "All launcher data (config.toml, versions, game_data, appdata.db, logs) lives under this directory. Set a custom directory and restart the launcher to apply; existing data is not moved automatically. Missing files from %APPDATA%\\VCMP\\04beta are copied into game_data at startup (existing files are kept).",
         "dataRootApply": "Apply",
         "dataRootReset": "Default",
         "dataRootSaved": "Saved; restart the launcher to apply",
         "dataRootUnchanged": "Unchanged",
         "dataRootRestart": "Restart the launcher to use the new data directory.",
         "dataRootLocked": "The data directory is currently set by --root or VCMP_LAUNCHER_ROOT.",
-        "dataRootPointer": "Pointer file: {path}"
+        "dataRootPointer": "Pointer file: {path}",
+        "dataRootMigrate": "Migrate AppData",
+        "dataRootMigrateNone": "%APPDATA%\\VCMP\\04beta not found",
+        "dataRootMigrateDone": "Migrated {files} files / {dirs} dirs (skipped {skipped})"
     },
     "about": {
         "title": "About",

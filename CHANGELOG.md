@@ -3,6 +3,24 @@
 > 记录本仓库的实际改动，**精确到时间（时区 UTC，括号内为 UTC+8）**。
 > 格式：`## [YYYY-MM-DD HH:MM UTC (HH:MM UTC+8)] 标题`，下面按「新增 / 修改 / 验证 / 备注」列出具体内容。
 
+## [2026-12-18 17:35 UTC (2026-12-19 01:35 UTC+8)] 自动迁移 %APPDATA%\VCMP\04beta 数据到 game_data
+
+### 新增
+- `launcher_core::appdata_migration`：启动时把 `%APPDATA%\VCMP\04beta` 下缺失的文件/目录复制到 `<ROOT>/game_data`；可手动触发 Tauri 命令 `migrate_appdata`，设置页数据目录卡片新增“从 AppData 迁移”按钮。
+- 迁移规则：跳过 `.appdata`/符号链接；目标缺失才复制；已有非空文件不覆盖；目标为空文件允许覆盖；如果目标 `vcmp_config.txt` 仍是内置默认配置而来源配置非空且不同，用来源配置覆盖（用于此前版本已写入默认配置的升级场景）；不删除来源目录，可重复执行（幂等）。
+
+### 修改
+- `launch::init` 启动时先执行 AppData 迁移，再执行默认 `vcmp_config.txt` 创建，避免默认配置先占位。
+- bridge / 前端新增 `migrate_appdata` / `migrateAppdata()`；数据目录提示补充自动迁移说明。
+
+### 验证
+- 新增 2 个迁移单测：`cargo +stable test -p launcher_core --locked` 15 passed / 1 ignored；`pnpm build` 通过。
+- GitHub Actions CI run 待确认（本沙箱无 MSVC 无法链接 Windows 目标）。
+
+### 备注
+- 迁移是“复制”，不会删除 `%APPDATA%\VCMP\04beta` 原目录；确认新数据无误后可自行删除。
+- 只处理 `04beta` 目录；其他旧版本目录仍需用“搜索旧目录”导入客户端。
+
 ## [2026-12-18 16:30 UTC (2026-12-18 22:30 UTC+8)] VC:MP 配置改由启动器托管（game_data/vcmp_config.txt）+ 自定义数据目录 ROOT
 
 ### 新增

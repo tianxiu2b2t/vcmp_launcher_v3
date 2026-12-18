@@ -62,6 +62,7 @@ pub async fn run() -> tauri::Result<()> {
             bridge::list_history,
             bridge::read_vcmp_config,
             bridge::save_vcmp_config,
+            bridge::migrate_appdata,
             bridge::get_data_root,
             bridge::set_data_root,
             bridge::pick_data_root,
