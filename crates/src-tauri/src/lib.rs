@@ -8,6 +8,25 @@ pub mod utils;
 
 pub static APP_HANDLE: OnceLock<&'static AppHandle> = OnceLock::new();
 
+/// release 是 windows 子系统，没有控制台；启动失败（典型是 Win7 没装 WebView2）
+/// 时用原生 MessageBox 把原因显示出来，而不是静默退出。
+#[cfg(windows)]
+fn show_startup_error(message: &str) {
+    use windows::core::PCWSTR;
+    use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
+
+    let title: Vec<u16> = "VCMP Launcher".encode_utf16().chain(std::iter::once(0)).collect();
+    let text: Vec<u16> = message.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        let _ = MessageBoxW(
+            None,
+            PCWSTR(text.as_ptr()),
+            PCWSTR(title.as_ptr()),
+            MB_OK | MB_ICONERROR,
+        );
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub async fn run() -> tauri::Result<()> {
     launcher_core::logger::init(
@@ -47,6 +66,13 @@ pub async fn run() -> tauri::Result<()> {
             bridge::launch
         ])
         .run(tauri::generate_context!())
+        .map_err(|error| {
+            #[cfg(windows)]
+            show_startup_error(&format!(
+                "启动器启动失败：{error}\n\n如果是 Windows 7，请确认已安装 WebView2 Runtime 109（微软最后支持 Windows 7 的版本）。"
+            ));
+            error
+        })
         .expect("error while running tauri application");
     Ok(())
 }

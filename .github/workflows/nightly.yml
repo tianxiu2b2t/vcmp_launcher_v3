@@ -38,9 +38,12 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
-      - uses: dtolnay/rust-toolchain@stable
+      # Windows 7 目标是 Tier 3：rustup 不分发 std，必须用 nightly + rust-src，
+      # 并在 cargo 命令里加 `-Z build-std=std` 从源码编译 std。
+      - uses: dtolnay/rust-toolchain@master
         with:
-          targets: i686-pc-windows-msvc
+          toolchain: nightly-2026-10-05
+          components: rust-src
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -75,26 +78,45 @@ jobs:
           Set-Content nightly-notes.md $body -Encoding utf8
           Write-Output "version=$version"
 
-      - name: Build vcmp_core (i686)
-        run: cargo build -p vcmp_core --release --target i686-pc-windows-msvc --locked
+      - name: Build vcmp_core (i686, Windows 7)
+        run: cargo build -p vcmp_core --release --target i686-win7-windows-msvc -Z build-std=std --locked
 
       - name: Stage vcmp_core for embedding
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force build | Out-Null
-          Copy-Item target/i686-pc-windows-msvc/release/vcmp_core.exe build/vcmp_core.exe
+          Copy-Item target/i686-win7-windows-msvc/release/vcmp_core.exe build/vcmp_core.exe
 
       - name: Test launcher_core
         run: cargo test -p launcher_core --locked
 
-      - name: Build Tauri app (no bundle)
-        run: pnpm tauri build --no-bundle
+      - name: Build frontend
+        run: pnpm build
+
+      # 不用 `pnpm tauri build`：Tauri CLI 只接受 rustup 已知的 target，会拒绝 Tier-3 的 win7 目标。
+      # 下面等价于 CLI 的 release 构建（`--features tauri/custom-protocol` 内嵌前端，不再走 devUrl）。
+      - name: Build Tauri app (no bundle, Windows 7)
+        shell: pwsh
+        env:
+          TAURI_ENV_TARGET_TRIPLE: x86_64-win7-windows-msvc
+          TAURI_ENV_PLATFORM: windows
+          TAURI_ENV_ARCH: x86_64
+          TAURI_ENV_FAMILY: windows
+        run: cargo build -p vcmp_launcher --release --bins --target x86_64-win7-windows-msvc --features tauri/custom-protocol -Z build-std=std --locked
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Verify Windows 7 imports
+        shell: pwsh
+        run: ./scripts/verify-win7-imports.ps1 target/x86_64-win7-windows-msvc/release/vcmp_launcher.exe build/vcmp_core.exe
 
       - name: Prepare versioned artifacts and move nightly tag
         shell: pwsh
         run: |
           $version = $env:VERSION
-          Copy-Item target/release/vcmp_launcher.exe "vcmp_launcher-$version.exe"
+          Copy-Item target/x86_64-win7-windows-msvc/release/vcmp_launcher.exe "vcmp_launcher-$version.exe"
           Copy-Item build/vcmp_core.exe "vcmp_core-$version.exe"
           git tag -f nightly $env:GITHUB_SHA
           git push -f origin nightly

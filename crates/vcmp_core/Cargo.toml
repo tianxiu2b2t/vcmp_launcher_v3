@@ -4,14 +4,16 @@ version = "0.1.0"
 edition = "2021"
 
 
+# 注意：故意不依赖 clap —— clap 会经 anstream/anstyle-query 拉入 windows-sys 0.61，
+# 而 Windows 7 上没有它链接的 combase.dll。命令行参数在 main.rs 里手工解析（只用长参数）。
 [dependencies]
-clap = { version = "4.5.54", features = ["derive"] }
 
 # 只在编译到 Windows 目标时引入：非 Windows 上 src/launch.rs 会直接返回
 # GameLauncherError::NotSupportedPlatform，不需要 windows crate。
 # （旧写法把它放在 [dependencies]，导致 Linux 上 `cargo check -p vcmp_core` 也会去编译它。）
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62.1", features = [
+# windows 0.62+ 面向 Win8+（链接 combase.dll）；锁定 0.61 以兼容 Windows 7。
+windows = { version = "=0.61.3", features = [
     "Win32_Foundation",
     "Win32_System_Threading",
     "Win32_System_ProcessStatus",

@@ -40,7 +40,7 @@ Vice City Multiplayer（VC-MP）启动器：
 │   ├── launcher_core/         # 业务核心（lib）
 │   │   ├── build.rs           # 决定 VCMP_CORE_BYTES：嵌入真实 vcmp_core.exe 或 OUT_DIR 空占位
 │   │   └── src/{config,constant,models,internet,server,resource,link,database,launch,logger,utils}.rs
-│   └── vcmp_core/             # 注入器 CLI（bin + lib），.cargo/config.toml 固定 i686-pc-windows-msvc
+│   └── vcmp_core/             # 注入器 CLI（bin + lib），Windows 发布目标 i686-win7-windows-msvc
 │       └── src/{main,lib,launch}.rs + launch/{windows,linux}.rs
 └── src/                       # 前端
     ├── main.ts                # createApp + router + i18n + 全局注册 SvgIcon
@@ -65,17 +65,20 @@ pnpm dev        # 仅前端 Vite，http://localhost:1420（strictPort）
 pnpm build      # vue-tsc --noEmit && vite build  → dist/
 pnpm preview    # 预览 dist/
 pnpm tauri dev  # 需要图形环境，本机跑不起来
-pnpm tauri build
+# Windows 7 发布构建（Tier-3 目标，需要 nightly + rust-src + -Z build-std=std）
+# Tauri CLI（pnpm tauri build）只接受 rustup 认识的 target，会拒绝 win7 目标，所以直接调 cargo。
+rustup toolchain install nightly-2026-10-05 --component rust-src
+pnpm build
+cargo +nightly-2026-10-05 build -p vcmp_core --release --target i686-win7-windows-msvc -Z build-std=std --locked
+# 先拷 vcmp_core 到 build/vcmp_core.exe（launcher_core 编译期嵌入）
+cargo +nightly-2026-10-05 build -p vcmp_launcher --release --bins --target x86_64-win7-windows-msvc \
+  --features tauri/custom-protocol -Z build-std=std --locked
+# 产物：target/x86_64-win7-windows-msvc/release/vcmp_launcher.exe
 
-# 后端（注意：仓库根 .cargo/config.toml 设了默认 Windows target，
-#        在 Linux 上必须显式 --target 才能在宿主机上检查）
-cargo check -p launcher_core --target x86_64-unknown-linux-gnu       # 可在 Linux 上检查
-cargo check -p vcmp_core   --target x86_64-unknown-linux-gnu         # 可在 Linux 上检查
-cargo build --release -p vcmp_core --target i686-pc-windows-msvc     # 注入器（需先装该 target）
-cargo build --release                                                # 整个 workspace（Windows）
-
-python cli.py dev      # 推荐入口：装 i686 target → 编 vcmp_core.exe → 拷到 build/ → pnpm tauri dev
-python cli.py build --release
+# 后端（Linux 上检查宿主机代码）
+cargo check -p launcher_core --target x86_64-unknown-linux-gnu
+cargo check -p vcmp_core   --target x86_64-unknown-linux-gnu
+python cli.py dev      # 本地开发入口（见 cli.py；发布请使用上面的 win7 命令或 CI）
 ```
 
 **注入器的嵌入方式**：`crates/launcher_core/build.rs` 会在编译期检查 `<repo>/build/vcmp_core.exe`——
@@ -113,8 +116,8 @@ python cli.py build --release
 1. **浏览器里跑前端必然报错**：`bridge.ts` 用 `@tauri-apps/api/core` 的 `invoke`，而 `constants.ts` 顶层就 `await getConfig()`，没有 Tauri 运行时就会 reject，页面白屏。要在浏览器看排版，需要临时 mock（例如给 `window.__TAURI_INTERNALS__` 打桩或临时改 `constants.ts`），**改完务必还原**。
 2. **`vcmp_core` 必须 i686 + Windows**：`inner_launch_game` 在非 Windows 直接返回 `NotSupportedPlatform`，非 `target_arch = "x86"` 返回 `NotSupportedArch`。Linux 上只能 `cargo check`，不能真正启动游戏。
    `windows` crate 只在 `[target.'cfg(windows)'.dependencies]` 里引入，`launch.rs` 里调用它的那一行也必须带 `#[cfg(target_os = "windows")]`，否则非 Windows 上会报 `E0433`。
-3. **默认 target 是 Windows，Linux 上检查要显式指定**：仓库根 `.cargo/config.toml` 与 `crates/vcmp_core/.cargo/config.toml` 都设了 windows target；
-   在 Linux 上必须 `cargo check -p <crate> --target x86_64-unknown-linux-gnu` 才会按宿主机检查。
+3. **Windows 7 兼容锁定**：仓库根 `.cargo/config.toml` 只给 `*-win7-windows-msvc` 设子系统版本与 `+crt-static`，不再改默认 target；
+   在 Linux 上检查宿主机代码请显式 `--target x86_64-unknown-linux-gnu`。不要升 Tauri 2.12+/windows 0.62+/windows-sys 0.61+/tokio 1.48+（Win7 会因 `combase.dll`/`ProcessPrng` 无法启动）。
    `cargo check --workspace`（含 Tauri app）在 Linux 上仍会失败于 GTK/WebKit 的 pkg-config（glib/pango/gdk/cairo/atk、libdbus-sys），
    **这是环境限制、按约定忽略**，Windows 上正常。
    另外本沙箱 `/root/.cargo/registry` 只读，若 `cargo update` 后要下载新版 crate，需要 `CARGO_HOME` 指到可写目录（例如 `export CARGO_HOME=/tmp/cargo-home` 并先把 `/root/.cargo/{config.toml,registry}` 拷过去）。

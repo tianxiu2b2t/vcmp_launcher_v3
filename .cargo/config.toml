@@ -1,11 +1,18 @@
-[target.i686-pc-windows-msvc]
+# Windows 7 构建配置。
+#
+# win7 目标（x86_64/i686-win7-windows-msvc）是 Tier-3，rustup 不分发 std，
+# 需要用 nightly（或 RUSTC_BOOTSTRAP=1）+ rust-src 并传 `-Z build-std=std` 编译，见 .github/workflows。
+# 子系统版本固定为 6.01（Windows 7）；launcher 是 GUI 程序，注入器 vcmp_core 是控制台程序。
+# +crt-static 静态链接 CRT，避免 Win7 缺少 vcruntime140/ucrtbase。
+
+[target.x86_64-win7-windows-msvc]
 rustflags = [
-    "-C", "link-args=/SUBSYSTEM:CONSOLE,5.01",  # Windows 7 的子系统版本
-    "-C", "target-feature=+crt-static",         # 静态链接运行时库
+    "-C", "link-args=/SUBSYSTEM:WINDOWS,6.01",
+    "-C", "target-feature=+crt-static",
 ]
 
-[target.x86_64-pc-windows-msvc]
+[target.i686-win7-windows-msvc]
 rustflags = [
-    "-C", "link-args=/SUBSYSTEM:CONSOLE,5.02",  # Windows 7 64位
+    "-C", "link-args=/SUBSYSTEM:CONSOLE,6.01",
     "-C", "target-feature=+crt-static",
 ]

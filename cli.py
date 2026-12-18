@@ -1,5 +1,6 @@
 import argparse
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -7,57 +8,103 @@ parser = argparse.ArgumentParser(description="A cli for processing tauri")
 # mode dev / build
 parser.add_argument("mode", choices=["dev", "build"], help="dev or build")
 parser.add_argument("--release", action="store_true", help="build in release mode")
-WINDOWS = os.name == "nt"
 args = parser.parse_args()
-release = args.release
-target = "i686-pc-windows-" + ("msvc" if WINDOWS else "gnu")
-# windows7_target = 'i686-win7-windows-msvc'
+
+WINDOWS = os.name == "nt"
+# Windows 7 目标是 Tier-3，rustup 不分发 std，需要 nightly + rust-src 配合 -Z build-std=std。
+TOOLCHAIN = "nightly-2026-10-05"
+VCMP_TARGET = "i686-win7-windows-msvc"
+LAUNCHER_TARGET = "x86_64-win7-windows-msvc"
+DEV_VCMP_TARGET = "i686-pc-windows-msvc" if WINDOWS else "i686-pc-windows-gnu"
 
 
-def build_vcmp_core():
-    # first add i686-pc-windows-msvc / i686-pc-windows-gnu
-    subprocess.run(
-        [
-            "cargo",
-            "+stable",
-            "build",
-            "--target",
-            target,
-            "--release",
-            "--package",
-            "vcmp_core",
-        ],
-        check=False,
-    )
-    # win7
-    # subprocess.run(['cargo', '+stable', 'build', '--target', windows7_target, '--release', '--package', 'vcmp_core'])
+def run(cmd, **kwargs):
+    print("+", " ".join(str(part) for part in cmd))
+    subprocess.run(cmd, check=True, **kwargs)
 
-    # cp target/i686-pc-windows-msvc/release/vcmp_core.exe to build/vcmp_core.exe
+
+def ensure_win7_toolchain():
+    run(["rustup", "toolchain", "install", TOOLCHAIN, "--component", "rust-src"])
+
+
+def build_vcmp_core(target: str, win7: bool):
+    if win7:
+        ensure_win7_toolchain()
+        run(
+            [
+                "cargo",
+                f"+{TOOLCHAIN}",
+                "build",
+                "--locked",
+                "--release",
+                "-p",
+                "vcmp_core",
+                "--target",
+                target,
+                "-Z",
+                "build-std=std",
+            ]
+        )
+    else:
+        run(["cargo", "+stable", "target", "add", target])
+        run(["cargo", "+stable", "build", "--release", "-p", "vcmp_core", "--target", target])
 
     cp_build(Path(target) / "release" / "vcmp_core.exe")
-    # cp_build(Path(windows7_target) / 'release' / 'vcmp_core.exe', 'vcmp_core_win7.exe')
 
 
 def cp_build(src: Path, rename: str | None = None):
     src = Path("target") / src
     dst = Path("build") / (src.name if rename is None else rename)
     dst.parent.mkdir(parents=True, exist_ok=True)
-    with open(src, "rb") as w, open(dst, "wb") as r:
-        r.write(w.read())
+    shutil.copyfile(src, dst)
 
 
 def dev_tauri():
-    subprocess.run(["pnpm", "tauri", "dev"], check=False, shell=True)
+    run(["pnpm", "tauri", "dev"])
+
+
+def build_tauri_win7():
+    ensure_win7_toolchain()
+    run(["pnpm", "build"])
+    env = os.environ.copy()
+    env.update(
+        {
+            "TAURI_ENV_TARGET_TRIPLE": LAUNCHER_TARGET,
+            "TAURI_ENV_PLATFORM": "windows",
+            "TAURI_ENV_ARCH": "x86_64",
+            "TAURI_ENV_FAMILY": "windows",
+        }
+    )
+    # 与 `tauri build` 的 release 构建一致：内嵌前端（custom-protocol）。
+    run(
+        [
+            "cargo",
+            f"+{TOOLCHAIN}",
+            "build",
+            "--locked",
+            "--release",
+            "-p",
+            "vcmp_launcher",
+            "--bins",
+            "--target",
+            LAUNCHER_TARGET,
+            "--features",
+            "tauri/custom-protocol",
+            "-Z",
+            "build-std=std",
+        ],
+        env=env,
+    )
+    print(f"artifact: target/{LAUNCHER_TARGET}/release/vcmp_launcher.exe")
 
 
 if __name__ == "__main__":
-    subprocess.run(["rustup", "+stable", "target", "add", target], check=False)
-    # subprocess.run(['rustup', '+stable', 'target', 'add', windows7_target])
-    build_vcmp_core()
-    if args.mode == "dev":
+    if args.mode == "build":
+        if not WINDOWS:
+            raise SystemExit("cli.py build 需要在 Windows（或 GitHub Actions）上交叉链接 MSVC 目标")
+        # `--release` 保留只为兼容旧用法；build 模式始终产出 Windows 7 兼容的 release 产物。
+        build_vcmp_core(VCMP_TARGET, win7=True)
+        build_tauri_win7()
+    else:
+        build_vcmp_core(DEV_VCMP_TARGET, win7=False)
         dev_tauri()
-    elif args.mode == "build":
-        tauri_cmd = ["pnpm", "tauri", "build"]
-        if release:
-            tauri_cmd.append("--release")
-        subprocess.run(tauri_cmd, check=False, shell=True)

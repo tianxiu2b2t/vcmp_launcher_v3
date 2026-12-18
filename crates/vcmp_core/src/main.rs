@@ -1,42 +1,118 @@
 use std::{net::Ipv4Addr, path::PathBuf};
 
-use clap::Parser;
 use vcmp_core::launch::LaunchConfig;
 
-/// VCMP游戏启动器
-#[derive(Parser)]
-#[command(name = "VCMP Launcher")]
-#[command(version = "1.0")]
-#[command(about = "Launches Vice City Multiplayer", long_about = None)]
+const USAGE: &str = "\
+VCMP Launcher 1.0
+Launches Vice City Multiplayer
+
+Usage: vcmp_core --gta-exe <PATH> --dll-file <PATH> --username <NAME> --ip <IP> --port <PORT> [--password <PASSWORD>]
+
+Options:
+  -g, --gta-exe <PATH>       GTA Vice City executable path
+  -d, --dll-file <PATH>      VCMP DLL file
+  -u, --username <NAME>      Player name
+  -i, --ip <IP>              Server IPv4 address
+  -p, --port <PORT>          Server port
+  -P, --password <PASSWORD>  Server password (optional)
+  -h, --help                 Print help
+  -V, --version              Print version";
+
 struct Args {
-    /// GTA Vice City安装目录
-    #[arg(short, long, value_name = "PATH")]
     gta_exe: PathBuf,
-
-    /// VCMP DLL文件
-    #[arg(short, long, value_name = "PATH")]
     dll_file: PathBuf,
-
-    /// 玩家用户名
-    #[arg(short, long, value_name = "NAME")]
     username: String,
-
-    /// 服务器IP地址
-    #[arg(short, long, value_name = "IP")]
     ip: String,
-
-    /// 服务器端口
-    #[arg(short, long, value_name = "PORT")]
     port: u16,
-
-    /// Password for the server
-    #[arg(short, long, value_name = "PASSWORD")]
     password: Option<String>,
+}
+
+fn take_value(
+    name: &str,
+    inline: Option<String>,
+    iter: &mut impl Iterator<Item = String>,
+) -> Result<String, String> {
+    match inline {
+        Some(value) => Ok(value),
+        None => iter
+            .next()
+            .ok_or_else(|| format!("missing value for '{name}'")),
+    }
+}
+
+/// 手工解析命令行参数。
+///
+/// 不用 clap：clap 会通过 anstream/anstyle-query 引入 windows-sys 0.61，
+/// 它静态链接的 combase.dll 在 Windows 7 上不存在。这个注入器只需要最基础的
+/// 长/短参数解析，自己写可以完全避免那棵依赖树。
+fn parse_args() -> Result<Option<Args>, String> {
+    let mut gta_exe = None;
+    let mut dll_file = None;
+    let mut username = None;
+    let mut ip = None;
+    let mut port = None;
+    let mut password = None;
+
+    let mut iter = std::env::args().skip(1);
+    while let Some(arg) = iter.next() {
+        let (name, inline) = match arg.split_once('=') {
+            Some((name, value)) if name.starts_with('-') => {
+                (name.to_string(), Some(value.to_string()))
+            }
+            _ => (arg.clone(), None),
+        };
+
+        match name.as_str() {
+            "-h" | "--help" => {
+                println!("{USAGE}");
+                return Ok(None);
+            }
+            "-V" | "--version" => {
+                println!("VCMP Launcher 1.0");
+                return Ok(None);
+            }
+            "-g" | "--gta-exe" => {
+                gta_exe = Some(PathBuf::from(take_value(&name, inline, &mut iter)?))
+            }
+            "-d" | "--dll-file" => {
+                dll_file = Some(PathBuf::from(take_value(&name, inline, &mut iter)?))
+            }
+            "-u" | "--username" => username = Some(take_value(&name, inline, &mut iter)?),
+            "-i" | "--ip" => ip = Some(take_value(&name, inline, &mut iter)?),
+            "-p" | "--port" => {
+                let raw = take_value(&name, inline, &mut iter)?;
+                port = Some(
+                    raw.parse::<u16>()
+                        .map_err(|e| format!("invalid port '{raw}': {e}"))?,
+                );
+            }
+            "-P" | "--password" => password = Some(take_value(&name, inline, &mut iter)?),
+            other => return Err(format!("unexpected argument '{other}'\n\n{USAGE}")),
+        }
+    }
+
+    let missing = |name: &str| format!("missing required argument '{name}'");
+    Ok(Some(Args {
+        gta_exe: gta_exe.ok_or_else(|| missing("--gta-exe"))?,
+        dll_file: dll_file.ok_or_else(|| missing("--dll-file"))?,
+        username: username.ok_or_else(|| missing("--username"))?,
+        ip: ip.ok_or_else(|| missing("--ip"))?,
+        port: port.ok_or_else(|| missing("--port"))?,
+        password,
+    }))
 }
 
 fn main() {
     println!("VCMP Launcher v1.0");
-    let args = Args::parse();
+
+    let args = match parse_args() {
+        Ok(Some(args)) => args,
+        Ok(None) => return,
+        Err(error) => {
+            eprintln!("{error}");
+            std::process::exit(2);
+        }
+    };
 
     let ip_addr: Ipv4Addr = match args.ip.parse() {
         Ok(ip) => ip,
@@ -54,11 +130,9 @@ fn main() {
         args.port,
     );
 
-    let password = args.password;
-    if let Some(password) = password {
-        config = config.with_password(password);    
+    if let Some(password) = args.password {
+        config = config.with_password(password);
     }
-    
 
     match vcmp_core::launch::launch_game(config) {
         Ok(res) => {

@@ -1,18 +1,19 @@
 # RECOVER-WORKSPACE — vcmp_launcher_v3
 
-> 恢复工作区/交接用。最后更新：2026-12-13（UTC）。以 `git log` 和 GitHub Releases 为准。
+> 恢复工作区/交接用。最后更新：2026-12-18（UTC）。以 `git log` 和 GitHub Releases 为准。
 
 ## 1. 项目
 
 - 工作目录：`/develop/vcmp/vcmp_launcher_v3`
 - 仓库：`git@github.com:tianxiu2b2t/vcmp_launcher_v3.git`，分支 `main`（v2 仓库的 `v3` 分支已删除，`v2` 仅保留作历史 remote）
-- 技术栈：Rust workspace + Tauri 2.12 + Vue 3 + TypeScript + Vite + vue-i18n
+- 技术栈：Rust workspace + **Tauri 2.11.6** + Vue 3 + TypeScript + Vite + vue-i18n
+  - **Windows 7 兼容锁定（重要）**：Tauri 2.12 起 `windows` 0.62 / `windows-sys` 0.61 会链接 Win8+ 才有的 `combase.dll`，Win7 直接无法启动。当前锁在 Tauri 2.11.6 / wry 0.55.1 / tao 0.35.3 / webview2-com 0.38.2 / windows 0.61.3 / windows-core 0.61.2 / windows-sys 0.60.2 / tokio 1.47.5 / mio 1.0.4 / socket2 0.6.2 / schannel 0.1.27 / softbuffer 0.4.6 / rustls-platform-verifier 0.6.1 / iana-time-zone 0.1.63。不要 `cargo update` 这些包，也不要升 Tauri 2.12+。
   - `crates/launcher_core`：配置、数据库、服务器查询、下载/安装、启动
   - `crates/vcmp_core`：i686 Windows 注入器（CreateProcessW + LoadLibraryW）
   - `crates/src-tauri`：Tauri 命令桥 + 单实例插件 + 文件对话框
 - 前端：`src/`（无 vue-router，`App.vue` 直接渲染 `Launcher.vue`；设置/关于为页面切换）
 - 版本：`package.json` / `tauri.conf.json` 当前 `0.1.0`；CI 发布时按 tag/日期覆盖版本号
-- 当前 HEAD：`101c624`（默认优先游戏目录 VCMP，AppData 仅回退）
+- 当前 HEAD：本轮 Windows 7 兼容修复提交（`git log -1`）；上一个功能提交 `101c624`（默认优先游戏目录 VCMP，AppData 仅回退）
 - 已发布稳定版：v0.1.0、v0.1.1、v0.1.2、v0.1.3、v0.1.5、v0.1.6、v0.1.7、v0.1.8（v0.1.4 因未提交 Cargo.lock 失败，未产出）
 - Nightly：tag `nightly`（prerelease），当前停在 `0.1.0-nightly.20261213` 旧构建，需要用 `nightly-*` 标签重新触发
 - Release 页面：<https://github.com/tianxiu2b2t/vcmp_launcher_v3/releases>
@@ -96,9 +97,14 @@ VC:MP 客户端配置优先级（`vcmp_config_path`）：
 
 ## 6. CI / Release
 
-- `.github/workflows/ci.yml`：push main / PR / 手动；frontend、Linux Rust 测试、Windows（i686 vcmp_core + Tauri）
+- `.github/workflows/ci.yml`：push main / PR / 手动；frontend、Linux Rust 测试、Windows（i686 vcmp_core + Tauri，均用 Win7 目标）
 - `.github/workflows/nightly.yml`：push `nightly-*` 标签；版本 `0.1.0-nightly.YYYYMMDD`（UTC 日期）；改 `tauri.conf.json`/`package.json` 版本；生成“自上次 nightly 的 commits”到 `nightly-notes.md`；版本化附件；强制移动 `nightly` 标签；清理旧的无版本附件；附 `CHANGELOG.md`；发布 prerelease `nightly`
 - `.github/workflows/release.yml`：push `v*` 标签；版本 = tag 去掉 `v`；稳定 release（`make_latest: true`），附件含 `CHANGELOG.md`
+- Windows job 工具链：`nightly-2026-10-05` + `rust-src`（Win7 目标是 Tier-3，rustup 不分发 std）。构建命令必须带 `-Z build-std=std`：
+  - vcmp_core：`cargo build -p vcmp_core --release --target i686-win7-windows-msvc -Z build-std=std --locked`
+  - launcher：先 `pnpm build`，再 `cargo build -p vcmp_launcher --release --bins --target x86_64-win7-windows-msvc --features tauri/custom-protocol -Z build-std=std --locked`（**不能**用 `pnpm tauri build`，Tauri CLI 会拒绝 rustup 不认识的目标）
+  - 产物路径：`target/x86_64-win7-windows-msvc/release/vcmp_launcher.exe`、`target/i686-win7-windows-msvc/release/vcmp_core.exe`
+  - CI 末尾跑 `scripts/verify-win7-imports.ps1`（`dumpbin /IMPORTS` 检查不得出现 `combase.dll` / `bcryptprimitives.dll` / `ProcessPrng` / `EventSetInformation` / Win8+ API）
 - 缓存：Windows job 用 `Swatinem/rust-cache@v2`，`shared-key: vcmp-windows`，`cache-on-failure: true`；pnpm 由 `setup-node` 缓存；CI/nightly/release 共享 Rust 缓存
 - 发布流程：`git tag vX.Y.Z && git push origin vX.Y.Z`；nightly：`git tag nightly-YYYYMMDD && git push origin nightly-YYYYMMDD`
 - 新增依赖后必须提交 `Cargo.lock`，否则 CI 的 `--locked` 步骤失败（v0.1.4 就是这样失败的；用 scp 从云电脑取回 `Cargo.lock` 最快）
@@ -117,7 +123,7 @@ VC:MP 客户端配置优先级（`vcmp_config_path`）：
   - `CARGO_PROFILE_RELEASE_LTO=false`
   - `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16`
   - PATH 加 NASM、CMake、Ninja
-  - 然后 `pnpm tauri build --no-bundle`
+  - 然后先 `pnpm build`，再 `cargo build -p vcmp_launcher --release --bins --target x86_64-win7-windows-msvc --features tauri/custom-protocol -Z build-std=std --locked`（不要再用 `pnpm tauri build`；工具链需要 `nightly-2026-10-05` + `rust-src`，并已不再需要单独 `rustup target add`）
 - 典型同步：本地 `git bundle create /tmp/vX.bundle --all` → scp 到 `D:/develop_workspaces/` → SSH 里 `git fetch D:\develop_workspaces\vX.bundle main; git reset --hard FETCH_HEAD` → 构建
 - 构建前先停掉 `vcmp_launcher.exe`，否则链接会报 `failed to remove ... vcmp_launcher.exe (os error 5)`
 
@@ -141,6 +147,8 @@ VC:MP 客户端配置优先级（`vcmp_config_path`）：
 8. 隐藏 release 控制台：`#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]` 已在 `main.rs`；日志层 release 不再写 stdout。
 9. 路径：启动器数据只在 `.vcmp`；VC:MP 配置默认游戏目录，AppData 回退；用户明确不喜欢默认写 AppData。
 10. v2 仓库：不要再往 `vcmp_launcher_v2` 推 `v3` 分支。
+11. **Windows 7 报「无法定位程序输入点 ProcessPrng 于 bcryptprimitives.dll」**：根因是 Rust std 1.78+ 默认目标静态导入 Win10 的 `bcryptprimitives!ProcessPrng`；Tauri 2.12 起又叠加 `windows` 0.62 / `windows-sys` 0.61 链接 Win8+ 的 `combase.dll`。修复 = Tauri 2.11.6 + windows-rs 0.61/0.60 + 用 `*-win7-windows-msvc` 目标 + `-Z build-std=std`（std 在 win7 目标下改用 advapi32!RtlGenRandom）。另外 Win7 仍需 **WebView2 Runtime 109**（微软最后支持 Win7 的版本）；Tauri 2.11 的 bootstrapper/msi 在 Win7 上已不能安装，需用户手动装旧版 Evergreen/离线安装包。
+12. 之前 `.cargo/config.toml` 给 `*-pc-windows-msvc` 加了 `/SUBSYSTEM:CONSOLE`，导致 Tauri GUI release 也带黑色控制台窗口（截图里那个黑框）。现已改为只给 win7 目标设置：launcher `/SUBSYSTEM:WINDOWS,6.01`、vcmp_core `/SUBSYSTEM:CONSOLE,6.01`，并加 `+crt-static`。
 
 ## 10. 待办 / 后续
 
@@ -155,8 +163,13 @@ VC:MP 客户端配置优先级（`vcmp_config_path`）：
 # 本地
 cd /develop/vcmp/vcmp_launcher_v3
 git status --short
-npm run build
+pnpm build
 CARGO_HOME=$PWD/.cargo-home cargo +stable test -p launcher_core --locked
+CARGO_HOME=$PWD/.cargo-home cargo +stable check -p vcmp_core --target x86_64-unknown-linux-gnu --locked
+
+# Windows 7 目标本地检查（Linux 上只能 check，不能链接 MSVC）
+CARGO_HOME=$PWD/.cargo-home RUSTC_BOOTSTRAP=1 cargo +stable check -p vcmp_core \
+  --target i686-win7-windows-msvc -Z build-std=std --locked
 
 # 构建机同步（示例）
 git bundle create /tmp/vN.bundle --all

@@ -3,6 +3,25 @@
 > 记录本仓库的实际改动，**精确到时间（时区 UTC，括号内为 UTC+8）**。
 > 格式：`## [YYYY-MM-DD HH:MM UTC (HH:MM UTC+8)] 标题`，下面按「新增 / 修改 / 验证 / 备注」列出具体内容。
 
+## [2026-12-18 14:30 UTC (2026-12-18 22:30 UTC+8)] Windows 7 兼容：修复 ProcessPrng / bcryptprimitives 启动失败
+
+### 修改
+- 依赖锁定到最后一个支持 Windows 7 的 Tauri 2 系列：tauri 2.11.6 / tauri-build 2.6.3 / tauri-runtime 2.11.3 / tauri-runtime-wry 2.11.4 / wry 0.55.1 / tao 0.35.3 / webview2-com 0.38.2 / windows 0.61.3 / windows-core 0.61.2 / windows-sys 0.60.2（Tauri 2.12 起 windows-rs 0.62 会链接 Win8+ 才有的 combase.dll）。
+- 相关传递依赖锁到 Win7 兼容版本：tokio 1.47.5、mio 1.0.4、socket2 0.6.2、schannel 0.1.27、softbuffer 0.4.6、rustls-platform-verifier 0.6.1、iana-time-zone 0.1.63、home 0.5.11、tempfile 3.21.0、winapi-util 0.1.10；前端 @tauri-apps/api 2.11.1、@tauri-apps/cli 2.11.5、@tauri-apps/plugin-opener 2.5.5。
+- vcmp_core 去掉 clap（clap → anstream → windows-sys 0.61），改为 main.rs 内手工解析参数；兼容启动器使用的 `--gta-exe/--dll-file/--username/--ip/--port/--password`（密码短参为 `-P`）。
+- `.cargo/config.toml` 不再给 `*-pc-windows-msvc` 强制 `/SUBSYSTEM:CONSOLE`（截图里黑色控制台窗口的来源）；只给 `*-win7-windows-msvc` 设置子系统 6.01 和 `+crt-static`。
+- CI / nightly / release 的 Windows 构建改用 nightly-2026-10-05 + rust-src，目标 `i686-win7-windows-msvc`（vcmp_core）与 `x86_64-win7-windows-msvc`（launcher），加 `-Z build-std=std`；launcher 直接 `cargo build --features tauri/custom-protocol`，不再使用会拒绝 Tier-3 目标的 `pnpm tauri build`。
+- 新增 `scripts/verify-win7-imports.ps1`：CI 用 `dumpbin /IMPORTS` 检查产物不得导入 `combase.dll` / `bcryptprimitives.dll` / `ProcessPrng` / `EventSetInformation` 等 Win8+ API。
+
+### 验证
+- `pnpm build` 通过；`cargo +stable test -p launcher_core --locked` 11 passed / 1 ignored。
+- `RUSTC_BOOTSTRAP=1 cargo +stable check -p vcmp_core --target i686-win7-windows-msvc -Z build-std=std --locked` 通过；vcmp_core `--help`、缺参、非法 IP 行为验证。
+- Windows 真实构建与 Win7 真机启动待 CI / 构建机确认（本沙箱无 MSVC，不能链接 Windows 目标）。
+
+### 备注
+- Windows 7 还需要 **WebView2 Runtime 109**（最后一个支持 Win7 的版本）并手动安装；Tauri 2.11 自带的 WebView2 bootstrapper 在 Win7 上已不可用。
+- 不要升级 Tauri 2.12+ / windows 0.62+ / windows-sys 0.61+ / tokio 1.48+，否则 Win7 会再次因 `combase.dll` 缺失无法启动；具体版本以 `Cargo.lock` 为准。
+
 ## [2026-12-13 14:44 UTC (2026-12-13 22:44 UTC+8)] 现代主题回归、设置/关于页、profiles、代理与域名、收藏编辑与批量删除、nightly 发布
 
 ### 新增
