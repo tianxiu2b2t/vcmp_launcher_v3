@@ -1,0 +1,169 @@
+# RECOVER-WORKSPACE — vcmp_launcher_v3
+
+> 恢复工作区/交接用。最后更新：2026-12-13（UTC）。以 `git log` 和 GitHub Releases 为准。
+
+## 1. 项目
+
+- 工作目录：`/develop/vcmp/vcmp_launcher_v3`
+- 仓库：`git@github.com:tianxiu2b2t/vcmp_launcher_v3.git`，分支 `main`（v2 仓库的 `v3` 分支已删除，`v2` 仅保留作历史 remote）
+- 技术栈：Rust workspace + Tauri 2.12 + Vue 3 + TypeScript + Vite + vue-i18n
+  - `crates/launcher_core`：配置、数据库、服务器查询、下载/安装、启动
+  - `crates/vcmp_core`：i686 Windows 注入器（CreateProcessW + LoadLibraryW）
+  - `crates/src-tauri`：Tauri 命令桥 + 单实例插件 + 文件对话框
+- 前端：`src/`（无 vue-router，`App.vue` 直接渲染 `Launcher.vue`；设置/关于为页面切换）
+- 版本：`package.json` / `tauri.conf.json` 当前 `0.1.0`；CI 发布时按 tag/日期覆盖版本号
+- 当前 HEAD：`101c624`（默认优先游戏目录 VCMP，AppData 仅回退）
+- 已发布稳定版：v0.1.0、v0.1.1、v0.1.2、v0.1.3、v0.1.5、v0.1.6、v0.1.7、v0.1.8（v0.1.4 因未提交 Cargo.lock 失败，未产出）
+- Nightly：tag `nightly`（prerelease），当前停在 `0.1.0-nightly.20261213` 旧构建，需要用 `nightly-*` 标签重新触发
+- Release 页面：<https://github.com/tianxiu2b2t/vcmp_launcher_v3/releases>
+
+## 2. 用户偏好（重要）
+
+- UI 要自己原来的青绿色现代主题，不要 Win32 老式界面；窗口无边框、自定义标题栏，整条标题栏可拖。
+- 顶部标签：收藏 / 互联网 / 官方 / 历史 / 关于；在设置页/关于页时隐藏这些标签和工具按钮。
+- 不要在标题栏显示“客户端：按服务器自动选择”这类小字。
+- 客户端版本不让用户选，加入服务器时按服务器版本自动匹配；设置里的客户端面板只做下载/批量下载（可取消）。
+- 加入服务器只保留当前对话框，启动成功显示 PID，按钮变“确定”关闭，不弹别的小窗。
+- 无密码服务器不显示密码框；收藏里离线服务器也要显示；右键加入/取消收藏、编辑地址；Ctrl 多选批量删除。
+- 下载进度要显示在顶部（全局进度条 + 标题栏百分比）。
+- 设置里要有外观（主题/强调色/字号/自定义 CSS）、玩家 profiles、VC:MP 配置编辑（支持自定义路径 + 浏览 + 自动）。
+- 默认 VCMP 配置路径优先游戏目录，AppData 只回退：`<GTA:VC>\VCMP\04beta\vcmp_config.txt` → `%APPDATA%\VCMP\04beta\vcmp_config.txt`。
+
+## 3. 数据与配置
+
+启动器数据根：exe 同目录的 `.vcmp\`（启动器自己的东西不写 AppData）：
+
+```text
+<exe dir>\.vcmp\
+  config.toml
+  versions\<版本>\       # 客户端版本，例如 0.4.7.1、04rel006
+  game_data\              # 游戏运行数据（.appdata 等）
+  appdata.db              # sqlite（收藏/历史）
+  libs\vcmp_core.exe      # 启动时解包的注入器
+  logs\YYYY-MM-DD.log
+```
+
+`config.toml` 结构（字段均可选/有默认值）：
+
+```toml
+[internet]
+master_url = "http://master.vc-mp.org"
+update_url = "http://u04.thijn.ovh"
+password = ""
+proxy = ""                 # 空 = 直连；支持 host:port（自动补 http://）或完整 URL
+
+[game]
+game_exe = "D:\\Files\\VC\\gta-vc.exe"
+username = "2b2ttianxiu"
+profiles = ["2b2ttianxiu", "..."]
+vcmp_config = ""           # 空 = 自动；可指定 vcmp_config.txt 绝对路径
+
+[ui]
+accent = "#0fc6c2"
+theme = "system"           # system / light / dark
+font_size = 13
+custom_css = ""
+```
+
+VC:MP 客户端配置优先级（`vcmp_config_path`）：
+
+1. `[game] vcmp_config` 自定义路径
+2. `<GTA:VC>\VCMP\04beta\vcmp_config.txt`（以及 `VCMP\*`）
+3. `%APPDATA%\VCMP\04beta\vcmp_config.txt`（以及 `%APPDATA%\VCMP\*`）
+4. 都不存在 → 默认在游戏目录 `VCMP\04beta` 创建
+
+旧目录资源扫描（“搜索旧目录”）会看：`%APPDATA%\VCMP`、旧启动器 `appdata\versions`、游戏目录 `VCMP\*`，把带 `version.txt` / `vcmp-game.dll` 的客户端复制进 `.vcmp\versions`。
+
+## 4. 主要功能
+
+- 收藏 / 互联网 / 官方 / 历史 / 关于 标签；服务器表可点表头排序（默认出现顺序）
+- 逐条 ping、先回先显示；加载状态栏
+- 收藏：离线保留、“离线”标签、右键加入/取消收藏/编辑地址、Ctrl 多选批量删除
+- 客户端：内置 build 表（0.4.7.1 / 0.4.7.0 / 04rel006 / 04rel005 / 04rel004 / 04rel003），状态与安装；下载/全部下载/取消；旧目录扫描
+- 加入服务器：按服务器 `version` 自动匹配；缺版本在对话框内下载并显示进度；无密码不显示密码框
+- 玩家 profiles（设置页）
+- 设置页：外观（主题/强调色/字号/CSS）、游戏路径/浏览、网络/代理、VC:MP 配置编辑（路径+浏览+自动）
+- 关于页：版本（Tauri `getVersion()`）、功能、链接
+- 单实例：`tauri-plugin-single-instance`，重复启动聚焦已有窗口
+
+## 5. 关键后端命令（src-tauri/bridge.rs）
+
+`get_config` / `set_config`、`fetch_internet_servers`、`ping_server`、`pick_game_exe`、`list_versions`、`list_installed_versions`、`scan_legacy_versions`、`download_version`、`cancel_download`、`random_object_id`、`list_favourites` / `add_favourite` / `remove_favourite`、`list_history`、`read_vcmp_config` / `save_vcmp_config` / `pick_vcmp_config`、`launch`。
+
+- 下载取消：`download_version` 用 `tokio::select!` + `Notify`，`cancel_download(echo_id)` 触发；前端在进度旁显示取消按钮。
+- 域名：`Server.ip` 现在是 `String`；查询用 `tokio::net::lookup_host`，启动前 `to_socket_addrs` 解析 IPv4。
+- 日志：`LoggerConfig { console: cfg!(debug_assertions), file_log: true }`（src-tauri 里 `with_file_log(true)`）；release 不输出控制台，日志写 `.vcmp\logs\YYYY-MM-DD.log`。
+
+## 6. CI / Release
+
+- `.github/workflows/ci.yml`：push main / PR / 手动；frontend、Linux Rust 测试、Windows（i686 vcmp_core + Tauri）
+- `.github/workflows/nightly.yml`：push `nightly-*` 标签；版本 `0.1.0-nightly.YYYYMMDD`（UTC 日期）；改 `tauri.conf.json`/`package.json` 版本；生成“自上次 nightly 的 commits”到 `nightly-notes.md`；版本化附件；强制移动 `nightly` 标签；清理旧的无版本附件；附 `CHANGELOG.md`；发布 prerelease `nightly`
+- `.github/workflows/release.yml`：push `v*` 标签；版本 = tag 去掉 `v`；稳定 release（`make_latest: true`），附件含 `CHANGELOG.md`
+- 缓存：Windows job 用 `Swatinem/rust-cache@v2`，`shared-key: vcmp-windows`，`cache-on-failure: true`；pnpm 由 `setup-node` 缓存；CI/nightly/release 共享 Rust 缓存
+- 发布流程：`git tag vX.Y.Z && git push origin vX.Y.Z`；nightly：`git tag nightly-YYYYMMDD && git push origin nightly-YYYYMMDD`
+- 新增依赖后必须提交 `Cargo.lock`，否则 CI 的 `--locked` 步骤失败（v0.1.4 就是这样失败的；用 scp 从云电脑取回 `Cargo.lock` 最快）
+
+## 7. 云电脑（Windows 构建机）
+
+- 地址：`Administrator@10.233.0.246`（EasyTier），SSH key：`~/.ssh/id_personal`，不要提交密钥
+- 仓库：`D:\develop_workspaces\vcmp_launcher_v3`（通过 git bundle 同步，不是直连 GitHub）
+- 工具：NASM `D:\develop_workspaces\tools\nasm-2.16.03`；cargo home `D:\develop_workspaces\.cargo-home`；pnpm wrapper 在 node 目录
+- 游戏：`D:\VC\gta-vc.exe`；VC:MP 客户端资源在 `D:\develop_workspaces\client\0.4.7.1`
+- 计划任务：`VCMPLauncher`（启动启动器）、`VCMPShot`（截图到 `D:\develop_workspaces\screen.png`）、`VCMPPlay`（直接跑 vcmp_core）、`VCMPFocus`
+- 构建环境变量：
+  - `CARGO_HOME=D:\develop_workspaces\.cargo-home`
+  - `CARGO_HTTP_CHECK_REVOKE=false`
+  - `CARGO_BUILD_JOBS=4`
+  - `CARGO_PROFILE_RELEASE_LTO=false`
+  - `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16`
+  - PATH 加 NASM、CMake、Ninja
+  - 然后 `pnpm tauri build --no-bundle`
+- 典型同步：本地 `git bundle create /tmp/vX.bundle --all` → scp 到 `D:/develop_workspaces/` → SSH 里 `git fetch D:\develop_workspaces\vX.bundle main; git reset --hard FETCH_HEAD` → 构建
+- 构建前先停掉 `vcmp_launcher.exe`，否则链接会报 `failed to remove ... vcmp_launcher.exe (os error 5)`
+
+## 8. 沙箱 / 网络
+
+- 沙箱 IP：`192.168.2.9`，网关 `192.168.2.253`（ImmortalWrt，SSH 用 `id_personal`）
+- 代理：`http://192.168.2.253:7890`（GitHub API / 下载用）
+- 云电脑访问不了 `192.168.2.9`（EasyTier 两边都宣告 `192.168.2.0/24` 路由冲突），但沙箱自己能访问 `192.168.2.9:8192`
+- 已实测可进的服务器：`b.atxa.top:8192` = `183.234.156.54:8192`（Cops/CN Input Test）、`183.234.156.54:8189`；`114.66.10.206:8188` 也可查询到
+- 旧沙箱测试服：`192.168.2.9:8192`（CN Input Test）
+
+## 9. 踩过的坑（防止重复）
+
+1. WebView2 用户目录被占用：多次启动残留 vcmp_launcher.exe/WebView2 进程会导致 HRESULT(0x800700AA) panic（启动器直接退出、无日志）。已加 `tauri-plugin-single-instance`；排查时先杀所有 `vcmp_launcher.exe` 和 commandline 含 `vcmp_launcher` 的 `msedgewebview2.exe`。
+2. 日志双点：`RollingFileAppender` 自己拼 `<date>.<suffix>`，suffix 不能再带前导点；现在是 `YYYY-MM-DD.log`。
+3. Windows 上 LTO 内存不足：16GB 机器 release 构建要设 `CARGO_PROFILE_RELEASE_LTO=false`、`CARGO_BUILD_JOBS=4`。
+4. Rustls/aws-lc 需要 NASM（CI 用 `ilammy/setup-nasm@v1`；云电脑用本地 NASM）。
+5. `--locked` 失败：忘记提交 `Cargo.lock`；新增依赖后先 `cargo check`/从云电脑取回锁文件。
+6. CI 慢：Windows release 冷缓存 15~30 分钟；已用 `shared-key: vcmp-windows` 共享缓存。
+7. Tauri 无边框窗口拖动：除了 `data-tauri-drag-region`，必须在 capabilities 里加 `core:window:allow-start-dragging`（以及 minimize/close）；JS 侧用 `getCurrentWindow().startDragging()`（排除按钮/输入/标签）。
+8. 隐藏 release 控制台：`#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]` 已在 `main.rs`；日志层 release 不再写 stdout。
+9. 路径：启动器数据只在 `.vcmp`；VC:MP 配置默认游戏目录，AppData 回退；用户明确不喜欢默认写 AppData。
+10. v2 仓库：不要再往 `vcmp_launcher_v2` 推 `v3` 分支。
+
+## 10. 待办 / 后续
+
+- Nightly 需要重新触发：`git tag nightly-YYYYMMDD && git push origin nightly-YYYYMMDD`，让 `nightly` 追上最新功能
+- 若用户在 `D:\apps\vcmp` 的安装看不到最新功能，确认其 Release 版本 ≥ v0.1.5；v0.1.8 已含单实例/自定义路径/日志修复
+- 启动失败排查：先看 `.vcmp\logs\YYYY-MM-DD.log` 和 `%APPDATA%\VCMP\04beta\debuglog.txt`；若日志有 `Launching vcmp-core ...` 且 debuglog 有 `Injecting phase`，说明游戏已拉起，问题在游戏/服务器连接，不是启动器
+- 可考虑：更细的下载队列/暂停、服务器密码收藏、稳定版自动更新（当前未做）
+
+## 11. 快速检查命令
+
+```bash
+# 本地
+cd /develop/vcmp/vcmp_launcher_v3
+git status --short
+npm run build
+CARGO_HOME=$PWD/.cargo-home cargo +stable test -p launcher_core --locked
+
+# 构建机同步（示例）
+git bundle create /tmp/vN.bundle --all
+scp -i ~/.ssh/id_personal /tmp/vN.bundle Administrator@10.233.0.246:D:/develop_workspaces/
+# 然后在构建机：fetch/reset + pnpm tauri build --no-bundle（环境变量见 §7）
+
+# 发布
+git tag vX.Y.Z && git push origin vX.Y.Z          # 稳定版
+git tag nightly-YYYYMMDD && git push origin nightly-YYYYMMDD  # nightly
+```
