@@ -95,7 +95,7 @@ VC:MP 运行数据迁移（`launcher_core::appdata_migration`，启动时自动�
 
 ## 4. 主要功能
 
-- 收藏 / 互联网 / 官方 / 历史 / 关于 标签；服务器表可点表头排序（默认出现顺序）；首次启动先显示“关于”，之后收藏为空时默认落到“官方服务器”
+- 收藏 / 互联网 / 官方 / 历史 / 关于 标签；服务器表可点表头排序（默认出现顺序）；首次启动先显示“关于”，之后收藏为空时默认落到“官方服务器”；点击“互联网/官方”标签（或再次点击当前标签）自动触发服务器列表刷新
 - 逐条 ping、先回先显示；加载状态栏
 - 收藏：离线保留、“离线”标签、右键加入/取消收藏/编辑地址、Ctrl 多选批量删除
 - 客户端：内置 build 表（0.4.7.1 / 0.4.7.0 / 04rel006 / 04rel005 / 04rel004 / 04rel003），状态与安装；下载/全部下载/取消；旧目录扫描
@@ -118,7 +118,7 @@ VC:MP 运行数据迁移（`launcher_core::appdata_migration`，启动时自动�
 
 - `.github/workflows/ci.yml`：push main / PR / 手动；frontend、Linux Rust 测试、Windows（i686 vcmp_core + Tauri，均用 Win7 目标）
 - `.github/workflows/nightly.yml`：push `nightly-*` 标签；版本 `0.1.0-nightly.YYYYMMDD`（UTC 日期）；改 `tauri.conf.json`/`package.json` 版本；生成“自上次 nightly 的 commits”到 `nightly-notes.md`；版本化附件；强制移动 `nightly` 标签；清理旧的无版本附件；附 `CHANGELOG.md`；发布 prerelease `nightly`
-- `.github/workflows/release.yml`：push `v*` 标签；版本 = tag 去掉 `v`；稳定 release（`make_latest: true`），附件含 `CHANGELOG.md`。**v0.2.0 起接入 SignPath 代码签名**：先构建并签名 `vcmp_core.exe`，再用签名后的 core 嵌入构建 `vcmp_launcher.exe`，然后再签 launcher；最后用 `Get-AuthenticodeSignature` 验证两个签名有效才发布。需要 GitHub Secrets/Variables：`SIGNPATH_API_TOKEN`（secret）、`SIGNPATH_ORGANIZATION_ID`、`SIGNPATH_PROJECT_SLUG`、`SIGNPATH_SIGNING_POLICY_SLUG`（variables）；SignPath 项目的 default artifact configuration 需与 `.signpath/artifact-configuration.xml` 一致。完整配置见 `docs/SIGNPATH.md`；缺少配置时 release 会在 `Check SignPath configuration` 步骤提前失败。
+- `.github/workflows/release.yml`：push `v*` 标签；版本 = tag 去掉 `v`；稳定 release（`make_latest: true`），附件含 `CHANGELOG.md`。当前**不签名**（无签名 release）；SignPath 两阶段签名的尝试保留在历史提交 `b2e4314`，相关 workflow 修改/文档已撤销，以后需要时再接入。
 - 发布/nightly 的版本计算步骤会写 `VCMP_BUILD_DATE` 到 `GITHUB_ENV`（`build.rs` 读它并注入关于页；本地构建则用当前 UTC 时间）；`VCMP_GIT_COMMIT` 优先取 `GITHUB_SHA` 前 7 位
 - Windows job 工具链：`nightly-2026-10-05` + `rust-src`（Win7 目标是 Tier-3，rustup 不分发 std）。构建命令必须带 `-Z build-std=std`：
   - vcmp_core：`cargo build -p vcmp_core --release --target i686-win7-windows-msvc -Z build-std=std --locked`
@@ -178,12 +178,12 @@ VC:MP 运行数据迁移（`launcher_core::appdata_migration`，启动时自动�
 19. **重复启动提示音**：`tauri-plugin-single-instance` 的回调在第一个实例执行（Windows 上由隐藏目标窗口收到 `WM_COPYDATA`）；在那里调用 `MessageBeep` 才有效，且需要 windows 的 `Win32_System_Diagnostics_Debug` feature（`MessageBeep` 在 Diagnostics::Debug 模块里）。
 20. **host:port 校验**：`EditFavouriteModal` 曾写成 `/^([^:]+):(d+)$/`（漏了反斜杠），导致合法端口永远不匹配；现在统一用 `utils.parseAddress`。改地址相关逻辑时同时检查 `AddServerModal` / `EditFavouriteModal`。
 21. **服务器表列宽**：表格是 `table-layout: fixed` + `<colgroup>` 像素列宽 + 内联 table 总宽度；拖动表头右边缘的 `.col-resizer` 修改 `columnWidths`，`localStorage` key 是 `vcmp.serverColumnWidths`。`fitColumnsToWrap` 只优先改服务器名称列，不要改成用 ResizeObserver 重算所有列（会与拖动手柄打架/抖动）。
-22. **SignPath 签名顺序**：必须先签 `vcmp_core.exe` 再嵌入构建 launcher，否则启动器运行时自己解包出来的 `<ROOT>/libs/vcmp_core.exe` 仍是无签名版本；签完 launcher 后不要再修改任何 PE。工作流里两次 SignPath 请求共用同一个 default artifact configuration（`.signpath/artifact-configuration.xml` 的 zip 通配 `*.exe`），上传用 `actions/upload-artifact@v7` + `path: signing/*/*.exe`，确保 zip 根目录就是 exe。SignPath 需要 `actions: read` 权限、GitHub App、trusted build system；OSS 要求签名前步骤全部在 GitHub 托管 runner 上。
+22. **SignPath（暂缓）**：2026-12-18 曾接入两阶段签名（先签 `vcmp_core.exe` 再嵌入 launcher，再签 launcher），commit `b2e4314`；因需要额外配置 SignPath 项目/变量，按用户要求暂缓并撤销（workflow 恢复无签名，删除 `.signpath/` 和 `docs/SIGNPATH.md`）。以后重做时保留这些经验：必须先签 core 再嵌入，否则运行时解包出的 `<ROOT>/libs/vcmp_core.exe` 仍无签名；上传的 artifact 让 zip 根目录直接是 exe（`upload-artifact` 通配路径）；需要 `actions: read`、SignPath GitHub App 和 trusted build system，OSS 要求签名前步骤都在 GitHub 托管 runner。
 
 ## 10. 待办 / 后续
 
 - Nightly 需要重新触发：`git tag nightly-YYYYMMDD && git push origin nightly-YYYYMMDD`，让 `nightly` 追上最新功能（nightly 工作流当前不签名）
-- **v0.2.0 发版前置**：在 SignPath 建/配好项目（默认 artifact configuration 用 `.signpath/artifact-configuration.xml`、安装 GitHub App、添加 GitHub.com trusted build system），并配置 GitHub 变量 `SIGNPATH_ORGANIZATION_ID` / `SIGNPATH_PROJECT_SLUG` / `SIGNPATH_SIGNING_POLICY_SLUG` 和 secret `SIGNPATH_API_TOKEN`；之后 `git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0`。未配置时 release 会直接失败。详见 `docs/SIGNPATH.md`
+- v0.2.0 发版：`git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0`（无签名 release；SignPath 暂缓）。之后检查 Actions 的 Windows stable release 和 Release 资源。
 - 若用户在 `D:\apps\vcmp` 的安装看不到最新功能，确认其 Release 版本 ≥ v0.1.5；v0.1.8 已含单实例/自定义路径/日志修复
 - 启动失败排查：先看 `.vcmp\logs\YYYY-MM-DD.log` 和 `%APPDATA%\VCMP\04beta\debuglog.txt`；若日志有 `Launching vcmp-core ...` 且 debuglog 有 `Injecting phase`，说明游戏已拉起，问题在游戏/服务器连接，不是启动器
 - 可考虑：更细的下载队列/暂停、服务器密码收藏、稳定版自动更新（当前未做）

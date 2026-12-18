@@ -11,7 +11,7 @@
                     :key="item.id"
                     class="tab"
                     :class="{ active: tab === item.id }"
-                    @click="tab = item.id"
+                    @click="onTabClick(item.id)"
                 >
                     {{ $t(item.label) }}
                 </button>
@@ -533,7 +533,17 @@ watch(tab, (value) => {
     multiKeys.value.clear();
     if (value === 'favourites' && !favourites.value.length) loadFavourites();
     if (value === 'history' && !history.value.length) loadHistory();
+    if (value === 'internet' || value === 'official') refreshInternetServers();
 });
+
+function onTabClick(id: Tab) {
+    if (id === tab.value) {
+        // 再点一次当前“互联网/官方”标签也刷新；切换时由 watch(tab) 触发。
+        if (id === 'internet' || id === 'official') refreshInternetServers();
+        return;
+    }
+    tab.value = id;
+}
 
 onMounted(() => {
     refreshInternetServers();

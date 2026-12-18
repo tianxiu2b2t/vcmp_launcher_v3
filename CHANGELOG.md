@@ -3,24 +3,20 @@
 > 记录本仓库的实际改动，**精确到时间（时区 UTC，括号内为 UTC+8）**。
 > 格式：`## [YYYY-MM-DD HH:MM UTC (HH:MM UTC+8)] 标题`，下面按「新增 / 修改 / 验证 / 备注」列出具体内容。
 
-## [2026-12-18 19:25 UTC (2026-12-19 03:25 UTC+8)] v0.2.0 准备：接入 SignPath 代码签名，版本号改为 0.2.0
-
-### 新增
-- Release workflow 接入 SignPath.io 代码签名：先构建并签名 `vcmp_core.exe`，再用已签名的 core 嵌入构建 `vcmp_launcher.exe`，随后再签 launcher；发布前用 `Get-AuthenticodeSignature` 验证两个产物。使用 `signpath/github-action-submit-signing-request@v3` + `actions/upload-artifact@v7`。
-- 新增 `.signpath/artifact-configuration.xml`（zip 根目录通配 `*.exe` 的 Authenticode 签名配置）与 `docs/SIGNPATH.md`（SignPath/GitHub 配置、缺失变量时的报错、发版与排查步骤）。
-- Release 说明中增加 `Code signing: SignPath.io`。
+## [2026-12-18 20:05 UTC (2026-12-19 04:05 UTC+8)] v0.2.0：点击互联网/官方标签自动刷新；版本号 0.2.0（SignPath 暂缓）
 
 ### 修改
+- 点击“互联网”/“官方”标签切换时自动调用 `refreshInternetServers()`；再次点击当前互联网/官方标签也会刷新；处理中由 `refreshInternetServers()` 的 loading 守卫防止并发重复请求。
 - 版本号从 0.1.0 改为 **0.2.0**：`package.json`、`crates/src-tauri/tauri.conf.json`、`crates/src-tauri/Cargo.toml`、`crates/launcher_core/Cargo.toml`、`crates/vcmp_core/Cargo.toml`、`Cargo.lock`。
-- Release workflow 权限增加 `actions: read`（SignPath 读取上传的 artifact）；新增 `Check SignPath configuration` 前置检查，缺少 `SIGNPATH_API_TOKEN` 或三个 `SIGNPATH_*` 变量时在构建前失败并提示。
+- 尝试接入 SignPath 两阶段签名（先签 core 再嵌入，再签 launcher）后发现需要配置 SignPath 项目/变量；按用户要求暂缓，release workflow 恢复为无签名流程，并删除 `.signpath/` 与 `docs/SIGNPATH.md`（相关实验保留在历史提交 `b2e4314`）。
 
 ### 验证
-- YAML 语法检查通过（release/nightly/ci）；`cargo metadata` 更新 `Cargo.lock`；本地未配置 SignPath，未触发 v0.2.0 标签。
-- 按约定未轮询 CI；完整签名流程需要先配置 SignPath 项目与 GitHub secrets/variables。
+- `pnpm build` 通过；`cargo +stable test -p launcher_core --locked` 15 passed / 1 ignored；workflow YAML 语法检查通过；`cargo metadata --locked` 通过。
+- 已推送 `v0.2.0` 标签并触发无签名 release 构建（结果见最终回复）。
 
 ### 备注
-- v0.2.0 尚未打 tag；配置好 SignPath 后执行 `git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0`。
-- v0.1.9 标签已推送并触发 release（在该改动之前创建）；nightly 工作流暂未接入签名。
+- v0.2.0 由无签名 release 流程发布；SignPath 以后再配置。
+- v0.1.9 标签在 SignPath 实验之前推送，release 工作流可能已经/将会单独发布；如不需要可在 GitHub 删除。
 
 ## [2026-12-18 19:10 UTC (2026-12-19 03:10 UTC+8)] 收藏编辑地址校验修复、服务器表格列宽可拖动并记忆
 
