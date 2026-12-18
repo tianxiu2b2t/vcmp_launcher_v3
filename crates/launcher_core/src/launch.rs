@@ -109,10 +109,22 @@ pub fn launch(server: Server, version: impl Into<String>, password: Option<Strin
     let merged_args = args.into_iter().chain(password_args).collect::<Vec<String>>();
     event!(tracing::Level::INFO, "Launching vcmp-core with args: {:?}", merged_args);
 
-    let mut child = std::process::Command::new(VCMP_CORE_PATH.to_path_buf())
+    let mut vcmp_core = std::process::Command::new(VCMP_CORE_PATH.to_path_buf());
+    vcmp_core
         .args(merged_args)
         .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+
+        // vcmp_core 是控制台子系统程序；启动器是 GUI 子系统，不创建窗口的话
+        // Windows 会给子进程弹出黑色 cmd 窗口。CREATE_NO_WINDOW 让它没有控制台窗口，
+        // 同时 stdout/stderr 管道仍然可用（启动器靠它读取 pid / 错误）。
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        vcmp_core.creation_flags(CREATE_NO_WINDOW);
+    }
+    let mut child = vcmp_core
         .spawn()
         .map_err(|e| anyhow::anyhow!("Failed to launch vcmp-core: {e}"))?;
 

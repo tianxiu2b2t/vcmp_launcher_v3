@@ -3,6 +3,17 @@
 > 记录本仓库的实际改动，**精确到时间（时区 UTC，括号内为 UTC+8）**。
 > 格式：`## [YYYY-MM-DD HH:MM UTC (HH:MM UTC+8)] 标题`，下面按「新增 / 修改 / 验证 / 备注」列出具体内容。
 
+## [2026-12-18 18:20 UTC (2026-12-19 02:20 UTC+8)] 修复通过 vcmp_core 启动时的黑色 cmd 弹窗
+
+### 修改
+- `launcher_core/src/launch.rs` 启动 `vcmp_core.exe` 时在 Windows 上使用 `CommandExt::creation_flags(CREATE_NO_WINDOW)`，不再弹出控制台窗口；stdout/stderr 管道保持可用，PID/错误读取逻辑不变。
+
+### 验证
+- `cargo +stable test -p launcher_core --locked` 15 passed / 1 ignored；`pnpm build` 未受影响。Windows CI 构建/导入检查待确认。
+
+### 备注
+- 仅隐藏启动器拉起的 vcmp_core 子进程控制台；直接双击或终端运行 vcmp_core 仍保留控制台输出（方便调试）。`link.rs` 的 `cmd /C mklink` 原本就带 CREATE_NO_WINDOW。
+
 ## [2026-12-18 17:35 UTC (2026-12-19 01:35 UTC+8)] 自动迁移 %APPDATA%\VCMP\04beta 数据到 game_data
 
 ### 新增

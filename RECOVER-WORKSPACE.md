@@ -162,6 +162,7 @@ VC:MP 客户端配置（`launcher_core::vcmp_config`）：
 13. 之前 `.cargo/config.toml` 给 `*-pc-windows-msvc` 加了 `/SUBSYSTEM:CONSOLE`，导致 Tauri GUI release 也带黑色控制台窗口（截图里那个黑框）。现已改为只给 win7 目标设置：launcher `/SUBSYSTEM:WINDOWS,6.01`、vcmp_core `/SUBSYSTEM:CONSOLE,6.01`，并加 `+crt-static`。
 14. **自定义 ROOT 的启动时机**：`constant::ROOT` 是 `LazyLock`，进程启动后不会变；设置页改 `vcmp_root.txt` 后必须重启启动器才生效（当前不自动迁移旧数据）。若用 `--root` 或 `VCMP_LAUNCHER_ROOT` 启动，设置页会锁定 ROOT 编辑并提示改启动参数/环境变量。设置 `set_data_root` 会先创建目标目录并做可写探测，再写指针文件。
 15. **%APPDATA%\VCMP\04beta 自动迁移**：不要改成“覆盖目标”或“删除来源”，否则会覆盖启动器里编辑过的配置。当前规则只补缺失/空文件（见 §3）；如果目标配置是内置默认而来源有用户配置，会优先用来源（用于升级已有 `.vcmp/game_data` 的情况）。`import_legacy_versions` 仍只负责把旧客户端目录复制到 `versions`，不要与数据迁移混在一起。
+16. **启动时弹黑色 cmd 窗口**：`vcmp_core.exe` 是控制台子系统程序，Tauri 启动器是 GUI 子系统；从启动器 `Command::spawn` 时 Windows 会给子进程创建控制台窗口。已在 `launcher_core/src/launch.rs` 加 `CommandExt::creation_flags(CREATE_NO_WINDOW)`（0x08000000），stdout/stderr 管道仍有效。直接双击/终端运行 vcmp_core 仍显示控制台，这是预期（调试用）。不要为了隐藏窗口把 vcmp_core 改成 windows 子系统（会破坏直接运行时的输出）。
 
 ## 10. 待办 / 后续
 
