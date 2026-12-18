@@ -129,9 +129,25 @@ export interface AppdataMigrationReport {
     errors: string[];
 }
 
-export async function migrateAppdata(): Promise<AppdataMigrationReport> {
-    if (isMock) return mock.migrateAppdata();
-    return await invoke('migrate_appdata');
+export async function migrateData(
+    source?: string | null,
+): Promise<AppdataMigrationReport> {
+    if (isMock) return mock.migrateData(source ?? '');
+    return await invoke('migrate_data', { source: source || null });
+}
+
+export async function pickMigrationSource(): Promise<string | null> {
+    if (isMock) return 'D:\\VCMPData\\old_game_data';
+    return await invoke('pick_migration_source');
+}
+
+export interface LaunchState {
+    first_run: boolean;
+}
+
+export async function getLaunchState(): Promise<LaunchState> {
+    if (isMock) return mock.launchState();
+    return await invoke('get_launch_state');
 }
 
 export interface DataRootInfo {
@@ -141,6 +157,7 @@ export interface DataRootInfo {
     pointer_file: string;
     source: string;
     restart_required: boolean;
+    legacy_appdata_dir: string;
 }
 
 export async function getDataRoot(): Promise<DataRootInfo> {

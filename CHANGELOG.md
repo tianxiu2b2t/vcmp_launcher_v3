@@ -3,6 +3,28 @@
 > 记录本仓库的实际改动，**精确到时间（时区 UTC，括号内为 UTC+8）**。
 > 格式：`## [YYYY-MM-DD HH:MM UTC (HH:MM UTC+8)] 标题`，下面按「新增 / 修改 / 验证 / 备注」列出具体内容。
 
+## [2026-12-18 18:35 UTC (2026-12-19 02:35 UTC+8)] 设置页 switchbar / 可选来源迁移 / 隐藏引导配置 .vcmp_launcher.toml / 首次启动页
+
+### 新增
+- 设置页 switchbar 分节跳转（游戏 → 数据目录 → 外观 → 客户端配置 → 网络 → 客户端版本），各节带锚点，滚动时同步高亮。
+- 数据迁移可选择来源目录（浏览或手输；留空 = `%APPDATA%\VCMP\04beta`）；只迁移运行数据（`vcmp_config.txt` / `debuglog.txt` / `serverlogs/` / `store/`），跳过 `.appdata`、客户端二进制/版本文件；来源若包含 `game_data/` 会自动下钻。新增命令 `migrate_data` / `pick_migration_source`。
+- 引导配置改为 exe 同目录隐藏的 `.vcmp_launcher.toml`（TOML：`root = "..."`，空/省略 = 默认 ROOT），首次启动（文件不存在）时创建；Windows 用 `SetFileAttributesW` 加隐藏属性；兼容读取旧 `vcmp_root.txt` 并迁移后删除。新增命令 `get_launch_state` 返回 `first_run`。
+- 启动页逻辑：首次启动（刚创建 `.vcmp_launcher.toml`）先打开“关于”；之后收藏为空时默认到“官方服务器”，否则“收藏”。
+
+### 修改
+- 设置页数据目录卡片显示 `.vcmp_launcher.toml` 路径，新增迁移来源输入/浏览/迁移控件；VCMP 配置卡片仍固定 `<ROOT>/game_data/vcmp_config.txt`。
+- `set_data_root` 改为重写 `.vcmp_launcher.toml`（不再删除引导文件，保留首次启动标记）；`RootSource::Pointer` 来源名保持不变。
+- `launcher_core` 为 Windows 增加 `windows` 0.61.3（Win32_Storage_FileSystem）依赖，仅用于设置隐藏属性（Win7 可用）。
+
+### 验证
+- `cargo +stable test -p launcher_core --locked`：15 passed / 1 ignored；`pnpm build` 通过。
+- 用临时示例验证：`.vcmp_launcher.toml` 首次创建 `first_run=true`、第二次 false、写入 `root` 后 ROOT 切换到该路径；Windows 隐藏属性 API 用 win7 target 做了 `cargo check`（本沙箱不能完整链接 Windows 目标）。
+- 本轮未轮询 CI；Windows 完整构建待 CI 结果。
+
+### 备注
+- 客户端版本不参与数据迁移，仍由客户端版本面板下载或“搜索旧目录”导入。
+- 旧 `vcmp_root.txt` 首次升级时会被读入并删除；之后只认 `.vcmp_launcher.toml`。
+
 ## [2026-12-18 18:20 UTC (2026-12-19 02:20 UTC+8)] 修复通过 vcmp_core 启动时的黑色 cmd 弹窗
 
 ### 修改

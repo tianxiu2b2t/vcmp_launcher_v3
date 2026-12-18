@@ -141,7 +141,13 @@ export function dataRoot() {
             'D:\\develop_workspaces\\vcmp_launcher_v3\\target\\release\\vcmp_root.txt',
         source: 'default',
         restart_required: false,
+        legacy_appdata_dir:
+            'C:\\Users\\Administrator\\AppData\\Roaming\\VCMP\\04beta',
     };
+}
+
+export function launchState() {
+    return { first_run: false };
 }
 
 export function setDataRoot(path: string) {
@@ -177,9 +183,11 @@ export function saveVcmpConfig(content: string) {
     };
 }
 
-export function migrateAppdata() {
+export function migrateData(source: string) {
     return {
-        source: 'C:\\Users\\Administrator\\AppData\\Roaming\\VCMP\\04beta',
+        source:
+            source ||
+            'C:\\Users\\Administrator\\AppData\\Roaming\\VCMP\\04beta',
         copied_files: 0,
         copied_dirs: 0,
         skipped: 0,

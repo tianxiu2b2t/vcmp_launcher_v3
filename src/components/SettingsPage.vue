@@ -1,5 +1,5 @@
 <template>
-    <div class="settings-page">
+    <div class="settings-page" ref="scroller" @scroll="onScroll">
         <header class="page-head">
             <h2>{{ $t('settings.title') }}</h2>
             <button class="ghost" @click="emit('close')">
@@ -7,8 +7,128 @@
             </button>
         </header>
 
+        <nav class="settings-switchbar">
+            <button
+                v-for="item in sections"
+                :key="item.id"
+                :class="{ active: activeSection === item.id }"
+                @click="scrollToSection(item.id)"
+            >
+                {{ $t(item.label) }}
+            </button>
+        </nav>
+
         <div class="cards">
-            <section class="card">
+            <section id="settings-game" class="card">
+                <h3>{{ $t('settings.game') }}</h3>
+
+                <label class="row">
+                    <span>{{ $t('settings.username') }}</span>
+                    <input v-model="config.game.username" type="text" />
+                </label>
+
+                <div class="profiles">
+                    <span class="profiles-label">{{ $t('settings.profiles') }}</span>
+                    <button
+                        v-for="profile in profiles"
+                        :key="profile"
+                        class="chip"
+                        :class="{ active: config.game.username === profile }"
+                        @click="config.game.username = profile"
+                    >
+                        {{ profile }}
+                        <span class="chip-x" @click.stop="removeProfile(profile)">&#10005;</span>
+                    </button>
+                    <input
+                        v-model="newProfile"
+                        class="profile-input"
+                        type="text"
+                        :placeholder="$t('settings.addProfile')"
+                        @keyup.enter="addProfile"
+                    />
+                    <button class="small" @click="addProfile">
+                        {{ $t('settings.add') }}
+                    </button>
+                </div>
+
+                <label class="row">
+                    <span>{{ $t('settings.gameExe') }}</span>
+                    <span class="with-button">
+                        <input v-model="config.game.game_exe" type="text" />
+                        <button class="small" @click="browse">
+                            {{ $t('settings.browse') }}
+                        </button>
+                    </span>
+                </label>
+            </section>
+
+            <section id="settings-data-root" class="card">
+                <h3>{{ $t('settings.dataRootTitle') }}</h3>
+                <p class="vcmp-path mono">
+                    {{ dataRoot?.current_root || '...' }}
+                </p>
+                <div class="vcmp-pathrow">
+                    <input
+                        v-model="rootInput"
+                        class="mono"
+                        type="text"
+                        :placeholder="dataRoot?.default_root || ''"
+                        :disabled="rootLocked"
+                    />
+                    <button class="small" :disabled="rootLocked" @click="browseRoot">
+                        {{ $t('settings.browse') }}
+                    </button>
+                    <button
+                        class="small"
+                        :disabled="rootLocked || rootSaving"
+                        @click="applyRoot(rootInput)"
+                    >
+                        {{ $t('settings.dataRootApply') }}
+                    </button>
+                    <button
+                        class="small"
+                        :disabled="rootLocked || rootSaving"
+                        @click="applyRoot('')"
+                    >
+                        {{ $t('settings.dataRootReset') }}
+                    </button>
+                </div>
+                <p class="vcmp-hint">{{ $t('settings.dataRootHint') }}</p>
+                <p v-if="rootLocked" class="vcmp-hint warn">
+                    {{ $t('settings.dataRootLocked') }}
+                </p>
+                <p v-if="dataRoot?.restart_required" class="vcmp-hint warn">
+                    {{ $t('settings.dataRootRestart') }}
+                </p>
+                <p v-if="rootStatus" class="ok">{{ rootStatus }}</p>
+                <p v-if="rootError" class="error">{{ rootError }}</p>
+                <p class="vcmp-hint mono">
+                    {{ $t('settings.dataRootPointer', { path: dataRoot?.pointer_file || '' }) }}
+                </p>
+                <div class="vcmp-pathrow migration-row">
+                    <input
+                        v-model="migrateSource"
+                        class="mono"
+                        type="text"
+                        :placeholder="dataRoot?.legacy_appdata_dir || ''"
+                    />
+                    <button class="small" @click="browseMigrationSource">
+                        {{ $t('settings.browse') }}
+                    </button>
+                    <button
+                        class="small"
+                        :disabled="migrating"
+                        @click="migrateLegacy(migrateSource)"
+                    >
+                        {{ $t('settings.dataRootMigrate') }}
+                    </button>
+                </div>
+                <p class="vcmp-hint">{{ $t('settings.dataRootMigrateHint') }}</p>
+                <p v-if="migrateStatus" class="ok">{{ migrateStatus }}</p>
+                <p v-if="migrateError" class="error">{{ migrateError }}</p>
+            </section>
+
+            <section id="settings-appearance" class="card">
                 <h3>{{ $t('settings.appearance') }}</h3>
 
                 <label class="row">
@@ -60,7 +180,7 @@
                 </label>
             </section>
 
-            <section class="card">
+            <section id="settings-vcmp" class="card">
                 <h3>{{ $t('settings.vcmpTitle') }}</h3>
                 <p class="vcmp-path mono">
                     {{ vcmpPath || $t('settings.vcmpNoPath') }}
@@ -92,100 +212,7 @@
                 <p v-else class="vcmp-hint">{{ $t('settings.vcmpHint') }}</p>
             </section>
 
-            <section class="card">
-                <h3>{{ $t('settings.game') }}</h3>
-
-                <label class="row">
-                    <span>{{ $t('settings.username') }}</span>
-                    <input v-model="config.game.username" type="text" />
-                </label>
-
-                <div class="profiles">
-                    <span class="profiles-label">{{ $t('settings.profiles') }}</span>
-                    <button
-                        v-for="profile in profiles"
-                        :key="profile"
-                        class="chip"
-                        :class="{ active: config.game.username === profile }"
-                        @click="config.game.username = profile"
-                    >
-                        {{ profile }}
-                        <span class="chip-x" @click.stop="removeProfile(profile)">&#10005;</span>
-                    </button>
-                    <input
-                        v-model="newProfile"
-                        class="profile-input"
-                        type="text"
-                        :placeholder="$t('settings.addProfile')"
-                        @keyup.enter="addProfile"
-                    />
-                    <button class="small" @click="addProfile">
-                        {{ $t('settings.add') }}
-                    </button>
-                </div>
-
-                <label class="row">
-                    <span>{{ $t('settings.gameExe') }}</span>
-                    <span class="with-button">
-                        <input v-model="config.game.game_exe" type="text" />
-                        <button class="small" @click="browse">
-                            {{ $t('settings.browse') }}
-                        </button>
-                    </span>
-                </label>
-            </section>
-
-            <section class="card">
-                <h3>{{ $t('settings.dataRootTitle') }}</h3>
-                <p class="vcmp-path mono">
-                    {{ dataRoot?.current_root || '...' }}
-                </p>
-                <div class="vcmp-pathrow">
-                    <input
-                        v-model="rootInput"
-                        class="mono"
-                        type="text"
-                        :placeholder="dataRoot?.default_root || ''"
-                        :disabled="rootLocked"
-                    />
-                    <button class="small" :disabled="rootLocked" @click="browseRoot">
-                        {{ $t('settings.browse') }}
-                    </button>
-                    <button
-                        class="small"
-                        :disabled="rootLocked || rootSaving"
-                        @click="applyRoot(rootInput)"
-                    >
-                        {{ $t('settings.dataRootApply') }}
-                    </button>
-                    <button
-                        class="small"
-                        :disabled="rootLocked || rootSaving"
-                        @click="applyRoot('')"
-                    >
-                        {{ $t('settings.dataRootReset') }}
-                    </button>
-                    <button class="small" :disabled="migrating" @click="migrateLegacy">
-                        {{ $t('settings.dataRootMigrate') }}
-                    </button>
-                </div>
-                <p class="vcmp-hint">{{ $t('settings.dataRootHint') }}</p>
-                <p v-if="rootLocked" class="vcmp-hint warn">
-                    {{ $t('settings.dataRootLocked') }}
-                </p>
-                <p v-if="dataRoot?.restart_required" class="vcmp-hint warn">
-                    {{ $t('settings.dataRootRestart') }}
-                </p>
-                <p v-if="rootStatus" class="ok">{{ rootStatus }}</p>
-                <p v-if="rootError" class="error">{{ rootError }}</p>
-                <p class="vcmp-hint mono">
-                    {{ $t('settings.dataRootPointer', { path: dataRoot?.pointer_file || '' }) }}
-                </p>
-                <p v-if="migrateStatus" class="ok">{{ migrateStatus }}</p>
-                <p v-if="migrateError" class="error">{{ migrateError }}</p>
-            </section>
-
-            <section class="card">
+            <section id="settings-network" class="card">
                 <h3>{{ $t('settings.network') }}</h3>
 
                 <label class="row">
@@ -214,7 +241,9 @@
             </section>
         </div>
 
-        <VersionList />
+        <div id="settings-versions" class="settings-versions">
+            <VersionList />
+        </div>
     </div>
 </template>
 
@@ -226,9 +255,10 @@ import { config } from '../constants';
 import {
     errorMessage,
     getDataRoot,
-    migrateAppdata,
+    migrateData,
     pickDataRoot,
     pickGameExe,
+    pickMigrationSource,
     readVcmpConfig,
     saveVcmpConfig,
     setDataRoot,
@@ -253,6 +283,38 @@ const rootError = ref('');
 const migrating = ref(false);
 const migrateStatus = ref('');
 const migrateError = ref('');
+const migrateSource = ref('');
+const scroller = ref<HTMLElement | null>(null);
+const sections = [
+    { id: 'settings-game', label: 'settings.game' },
+    { id: 'settings-data-root', label: 'settings.dataRootTitle' },
+    { id: 'settings-appearance', label: 'settings.appearance' },
+    { id: 'settings-vcmp', label: 'settings.vcmpTitle' },
+    { id: 'settings-network', label: 'settings.network' },
+    { id: 'settings-versions', label: 'versions.listTitle' },
+];
+const activeSection = ref(sections[0].id);
+
+function scrollToSection(id: string) {
+    activeSection.value = id;
+    document
+        .getElementById(id)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function onScroll() {
+    const container = scroller.value;
+    if (!container) return;
+    const threshold = container.getBoundingClientRect().top + 90;
+    let current = sections[0].id;
+    for (const section of sections) {
+        const element = document.getElementById(section.id);
+        if (element && element.getBoundingClientRect().top <= threshold) {
+            current = section.id;
+        }
+    }
+    activeSection.value = current;
+}
 const rootLocked = computed(
     () => dataRoot.value?.source === 'arg' || dataRoot.value?.source === 'env',
 );
@@ -295,12 +357,12 @@ async function applyRoot(value: string) {
     }
 }
 
-async function migrateLegacy() {
+async function migrateLegacy(source: string) {
     migrating.value = true;
     migrateError.value = '';
     migrateStatus.value = '';
     try {
-        const report = await migrateAppdata();
+        const report = await migrateData(source.trim() || null);
         if (!report.source) {
             migrateStatus.value = t('settings.dataRootMigrateNone');
         } else {
@@ -318,6 +380,13 @@ async function migrateLegacy() {
         migrateError.value = errorMessage(reason);
     } finally {
         migrating.value = false;
+    }
+}
+
+async function browseMigrationSource() {
+    const selected = await pickMigrationSource();
+    if (selected) {
+        migrateSource.value = selected;
     }
 }
 
@@ -670,3 +739,42 @@ async function browse() {
 }
 </style>
 
+<style scoped>
+.settings-switchbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    width: fit-content;
+    max-width: 100%;
+    padding: 3px;
+    margin-bottom: 12px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--main-color) 12%, var(--bg-color));
+    position: sticky;
+    top: 0;
+    z-index: 5;
+}
+.settings-switchbar button {
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color);
+    padding: 6px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.settings-switchbar button.active {
+    background: var(--main-color);
+    color: #0b2b2a;
+    font-weight: 600;
+}
+.settings-page .card,
+.settings-versions {
+    scroll-margin-top: 64px;
+}
+.settings-versions {
+    margin-top: 12px;
+}
+</style>

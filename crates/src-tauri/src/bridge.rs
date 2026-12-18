@@ -192,10 +192,41 @@ pub fn save_vcmp_config(content: String) -> Result<VcmpConfigFile, String> {
     })
 }
 
-/// 手动把 %APPDATA%\VCMP\04beta 里尚未迁移的数据复制到 <ROOT>/game_data。
+/// 手动迁移：source 为空则用 %APPDATA%\VCMP\04beta，否则用指定目录（相对路径相对 exe 目录）。
 #[tauri::command]
-pub fn migrate_appdata() -> launcher_core::appdata_migration::AppdataMigrationReport {
-    launcher_core::appdata_migration::migrate_appdata_data()
+pub fn migrate_data(
+    source: Option<String>,
+) -> Result<launcher_core::appdata_migration::AppdataMigrationReport, String> {
+    let source = source
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+
+    match source {
+        Some(raw) => {
+            let path = std::path::PathBuf::from(raw);
+            let path = if path.is_absolute() {
+                path
+            } else {
+                launcher_core::constant::exe_dir().join(path)
+            };
+            launcher_core::appdata_migration::migrate_from(&path)
+        }
+        None => Ok(launcher_core::appdata_migration::migrate_appdata_data()),
+    }
+}
+
+#[derive(serde::Serialize)]
+pub struct LaunchState {
+    /// 本次启动是否刚刚创建 .vcmp_launcher.toml（首次启动）。
+    pub first_run: bool,
+}
+
+#[tauri::command]
+pub fn get_launch_state() -> LaunchState {
+    LaunchState {
+        first_run: launcher_core::constant::first_run(),
+    }
 }
 
 #[derive(serde::Serialize)]
@@ -206,12 +237,14 @@ pub struct DataRootInfo {
     pub default_root: String,
     /// 下次启动将使用的数据根（按指针文件计算）。
     pub configured_root: String,
-    /// exe 同目录的指针文件路径（vcmp_root.txt）。
+    /// exe 同目录的引导配置文件路径（.vcmp_launcher.toml，默认隐藏）。
     pub pointer_file: String,
     /// 本次启动的数据根来源：arg / env / pointer / default。
     pub source: String,
     /// 修改数据根后需要重启启动器才会切换。
     pub restart_required: bool,
+    /// 旧 VC:MP 的默认数据目录（%APPDATA%\VCMP\04beta）。
+    pub legacy_appdata_dir: String,
 }
 
 fn data_root_info() -> DataRootInfo {
@@ -233,6 +266,9 @@ fn data_root_info() -> DataRootInfo {
             .to_string(),
         source: source.as_str().to_string(),
         restart_required,
+        legacy_appdata_dir: launcher_core::appdata_migration::legacy_appdata_dir()
+            .map(|path| path.to_string_lossy().to_string())
+            .unwrap_or_default(),
     }
 }
 
@@ -241,7 +277,7 @@ pub fn get_data_root() -> DataRootInfo {
     data_root_info()
 }
 
-/// 设置数据根（写 exe 同目录 vcmp_root.txt；传空/None 恢复默认）。
+/// 设置数据根（写 exe 同目录 .vcmp_launcher.toml；传空/None 恢复默认）。
 /// 新根目录会立即创建并做可写检查；当前进程不会切换，重启启动器后生效。
 #[tauri::command]
 pub fn set_data_root(path: Option<String>) -> Result<DataRootInfo, String> {
@@ -261,14 +297,13 @@ pub fn set_data_root(path: Option<String>) -> Result<DataRootInfo, String> {
     }
 
     let base = constant::exe_dir();
-    let pointer = constant::root_pointer_path();
     let default = constant::default_root();
     let requested = path
         .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty());
 
-    match requested {
+    let root_to_write = match requested {
         Some(raw) => {
             let target = std::path::PathBuf::from(raw);
             let target = if target.is_absolute() {
@@ -279,11 +314,7 @@ pub fn set_data_root(path: Option<String>) -> Result<DataRootInfo, String> {
             let target = std::path::absolute(&target).map_err(|error| error.to_string())?;
 
             if target == default {
-                if pointer.exists() {
-                    std::fs::remove_file(&pointer).map_err(|error| {
-                        format!("无法删除 {}: {error}", pointer.display())
-                    })?;
-                }
+                None
             } else {
                 std::fs::create_dir_all(&target).map_err(|error| {
                     format!("无法创建数据目录 {}: {error}", target.display())
@@ -293,28 +324,33 @@ pub fn set_data_root(path: Option<String>) -> Result<DataRootInfo, String> {
                     format!("数据目录不可写 {}: {error}", target.display())
                 })?;
                 let _ = std::fs::remove_file(&probe);
+                Some(target.to_string_lossy().to_string())
+            }
+        }
+        None => None,
+    };
 
-                if let Some(parent) = pointer.parent() {
-                    std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-                }
-                let text = format!("{}\n", target.to_string_lossy());
-                std::fs::write(&pointer, text)
-                    .map_err(|error| format!("无法写入 {}: {error}", pointer.display()))?;
-            }
-        }
-        None => {
-            if pointer.exists() {
-                std::fs::remove_file(&pointer)
-                    .map_err(|error| format!("无法删除 {}: {error}", pointer.display()))?;
-            }
-        }
-    }
+    constant::write_configured_root(root_to_write.as_deref()).map_err(|error| {
+        format!(
+            "无法写入 {}: {error}",
+            constant::root_pointer_path().display()
+        )
+    })?;
 
     Ok(data_root_info())
 }
 
 #[tauri::command]
 pub fn pick_data_root(app: tauri::AppHandle) -> Option<String> {
+    pick_folder(app)
+}
+
+#[tauri::command]
+pub fn pick_migration_source(app: tauri::AppHandle) -> Option<String> {
+    pick_folder(app)
+}
+
+fn pick_folder(app: tauri::AppHandle) -> Option<String> {
     use tauri_plugin_dialog::DialogExt;
 
     app.dialog()

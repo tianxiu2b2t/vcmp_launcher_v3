@@ -212,6 +212,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import {
     addFavourite,
     errorMessage,
+    getLaunchState,
     listFavourites,
     listHistory,
     pingServer,
@@ -246,7 +247,7 @@ const tabs: { id: Tab; label: string }[] = [
     { id: 'history', label: 'tabs.history' },
 ];
 
-const tab = ref<Tab>('internet');
+const tab = ref<Tab>('favourites');
 const favourites = ref<ServerInfo[]>([]);
 const history = ref<ServerInfo[]>([]);
 const favouriteKeys = ref<Set<string>>(new Set());
@@ -359,6 +360,23 @@ watch(tab, (value) => {
 
 onMounted(() => {
     refreshInternetServers();
+
+    // 首次启动（创建 .vcmp_launcher.toml）先打开“关于”。
+    getLaunchState()
+        .then((state) => {
+            if (state.first_run) aboutOpen.value = true;
+        })
+        .catch(() => {});
+
+    // 默认落在收藏；收藏为空则落到官方服务器。
+    listFavourites()
+        .then((saved) => {
+            tab.value = saved.length ? 'favourites' : 'official';
+        })
+        .catch(() => {
+            tab.value = 'official';
+        });
+
     loadFavourites();
 });
 
