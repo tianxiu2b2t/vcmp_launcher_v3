@@ -7,7 +7,7 @@
 - 工作目录：`/develop/vcmp/vcmp_launcher_v3`
 - 仓库：`git@github.com:tianxiu2b2t/vcmp_launcher_v3.git`，分支 `main`（v2 仓库的 `v3` 分支已删除，`v2` 仅保留作历史 remote）
 - 技术栈：Rust workspace + **Tauri 2.11.6** + Vue 3 + TypeScript + Vite + vue-i18n
-  - **Windows 7 兼容锁定（重要）**：Tauri 2.12 起 `windows` 0.62 / `windows-sys` 0.61 会链接 Win8+ 才有的 `combase.dll`，Win7 直接无法启动。当前锁在 Tauri 2.11.6 / wry 0.55.1 / tao 0.35.3 / webview2-com 0.38.2 / windows 0.61.3 / windows-core 0.61.2 / windows-sys 0.60.2 / tokio 1.47.5 / mio 1.0.4 / socket2 0.6.2 / schannel 0.1.27 / softbuffer 0.4.6 / rustls-platform-verifier 0.6.1 / iana-time-zone 0.1.63。不要 `cargo update` 这些包，也不要升 Tauri 2.12+。另有 `vendor/ctor`、`vendor/dtor`（根 `Cargo.toml` 的 `[patch.crates-io]`）：win7 目标的 `target_vendor = "win7"` 不被 ctor 0.8 / dtor 0.3 的编译期目标判断接受，补丁只加入 win7 这个 vendor（链接段不变）。
+  - **Windows 7 兼容锁定（重要）**：Tauri 2.12 起 `windows` 0.62 / `windows-sys` 0.61 会链接 Win8+ 才有的 `combase.dll`，Win7 直接无法启动。当前锁在 Tauri 2.11.6 / wry 0.55.1 / tao 0.35.3 / webview2-com 0.38.2 / windows 0.61.3 / windows-core 0.61.2 / windows-sys 0.60.2 / tokio 1.47.5 / mio 1.0.4 / socket2 0.6.2 / schannel 0.1.27 / softbuffer 0.4.6 / rustls-platform-verifier 0.6.1 / iana-time-zone 0.1.63。不要 `cargo update` 这些包，也不要升 Tauri 2.12+。**Win7 运行要求**：64 位 Win7 SP1 + KB3080149（`download.microsoft.com` id=48636 x64 / id=48638 x86；WebView2Loader 导入 `EventSetInformation`，不装会报 advapi32 找不到入口）+ WebView2 Runtime 109（手动装，Tauri 2.11 的 bootstrapper/msi 已不能在 Win7 安装）。另有 `vendor/ctor`、`vendor/dtor`（根 `Cargo.toml` 的 `[patch.crates-io]`）：win7 目标的 `target_vendor = "win7"` 不被 ctor 0.8 / dtor 0.3 的编译期目标判断接受，补丁只加入 win7 这个 vendor（链接段不变）。
   - `crates/launcher_core`：配置、数据库、服务器查询、下载/安装、启动
   - `crates/vcmp_core`：i686 Windows 注入器（CreateProcessW + LoadLibraryW）
   - `crates/src-tauri`：Tauri 命令桥 + 单实例插件 + 文件对话框
@@ -104,7 +104,7 @@ VC:MP 客户端配置优先级（`vcmp_config_path`）：
   - vcmp_core：`cargo build -p vcmp_core --release --target i686-win7-windows-msvc -Z build-std=std --locked`
   - launcher：先 `pnpm build`，再 `cargo build -p vcmp_launcher --release --bins --target x86_64-win7-windows-msvc --features tauri/custom-protocol -Z build-std=std --locked`（**不能**用 `pnpm tauri build`，Tauri CLI 会拒绝 rustup 不认识的目标）
   - 产物路径：`target/x86_64-win7-windows-msvc/release/vcmp_launcher.exe`、`target/i686-win7-windows-msvc/release/vcmp_core.exe`
-  - CI 末尾跑 `scripts/verify-win7-imports.ps1`（`dumpbin /IMPORTS` 检查不得出现 `combase.dll` / `bcryptprimitives.dll` / `ProcessPrng` / `EventSetInformation` / Win8+ API）
+  - CI 末尾跑 `scripts/verify-win7-imports.ps1`（`dumpbin /IMPORTS`）：`combase.dll` / `bcryptprimitives.dll` / `ProcessPrng` / Win8+ API 是 fatal；`EventSetInformation` 是 WebView2Loader 带来的已知项，只警告（Win7 SP1 需装 KB3080149）
 - 缓存：Windows job 用 `Swatinem/rust-cache@v2`，`shared-key: vcmp-windows`，`cache-on-failure: true`；pnpm 由 `setup-node` 缓存；CI/nightly/release 共享 Rust 缓存
 - 发布流程：`git tag vX.Y.Z && git push origin vX.Y.Z`；nightly：`git tag nightly-YYYYMMDD && git push origin nightly-YYYYMMDD`
 - 新增依赖后必须提交 `Cargo.lock`，否则 CI 的 `--locked` 步骤失败（v0.1.4 就是这样失败的；用 scp 从云电脑取回 `Cargo.lock` 最快）

@@ -21,7 +21,7 @@
 - Windows 真实构建与 Win7 真机启动待 CI / 构建机确认（本沙箱无 MSVC，不能链接 Windows 目标）。
 
 ### 备注
-- Windows 7 还需要 **WebView2 Runtime 109**（最后一个支持 Win7 的版本）并手动安装；Tauri 2.11 自带的 WebView2 bootstrapper 在 Win7 上已不可用。
+- Windows 7 运行要求：64 位 Win7 SP1 + **KB3080149**（x64 `download.microsoft.com` id=48636 / x86 id=48638）+ **WebView2 Runtime 109**（最后一个支持 Win7 的版本，手动安装；Tauri 2.11 自带的 WebView2 bootstrapper 在 Win7 上已不可用）。WebView2Loader（webview2-com-sys 的静态库）会导入 `EventSetInformation`，KB3080149 才有该导出（与 tauri-apps/tauri#5163 的结论一致）；CI 的导入检查把它作为 warning，ProcessPrng / bcryptprimitives / combase 等仍是 fatal。
 - 不要升级 Tauri 2.12+ / windows 0.62+ / windows-sys 0.61+ / tokio 1.48+，否则 Win7 会再次因 `combase.dll` 缺失无法启动；具体版本以 `Cargo.lock` 为准。
 
 ## [2026-12-13 14:44 UTC (2026-12-13 22:44 UTC+8)] 现代主题回归、设置/关于页、profiles、代理与域名、收藏编辑与批量删除、nightly 发布
