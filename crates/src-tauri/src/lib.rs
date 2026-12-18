@@ -61,15 +61,17 @@ pub async fn run() -> tauri::Result<()> {
             bridge::remove_favourite,
             bridge::list_history,
             bridge::read_vcmp_config,
-            bridge::pick_vcmp_config,
             bridge::save_vcmp_config,
+            bridge::get_data_root,
+            bridge::set_data_root,
+            bridge::pick_data_root,
             bridge::launch
         ])
         .run(tauri::generate_context!())
         .map_err(|error| {
             #[cfg(windows)]
             show_startup_error(&format!(
-                "启动器启动失败：{error}\n\n如果是 Windows 7，请确认已安装 WebView2 Runtime 109（微软最后支持 Windows 7 的版本）。"
+                "启动器启动失败：{error}\n\n如果是 Windows 7，请确认系统为 64 位 Win7 SP1，已安装 KB3080149（x64 下载 id=48636）以及 WebView2 Runtime 109（微软最后支持 Windows 7 的版本）。"
             ));
             error
         })

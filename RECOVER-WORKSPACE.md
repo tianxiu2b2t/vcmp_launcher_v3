@@ -27,20 +27,24 @@
 - 加入服务器只保留当前对话框，启动成功显示 PID，按钮变“确定”关闭，不弹别的小窗。
 - 无密码服务器不显示密码框；收藏里离线服务器也要显示；右键加入/取消收藏、编辑地址；Ctrl 多选批量删除。
 - 下载进度要显示在顶部（全局进度条 + 标题栏百分比）。
-- 设置里要有外观（主题/强调色/字号/自定义 CSS）、玩家 profiles、VC:MP 配置编辑（支持自定义路径 + 浏览 + 自动）。
-- 默认 VCMP 配置路径优先游戏目录，AppData 只回退：`<GTA:VC>\VCMP\04beta\vcmp_config.txt` → `%APPDATA%\VCMP\04beta\vcmp_config.txt`。
+- 设置里要有外观（主题/强调色/字号/自定义 CSS）、玩家 profiles、VC:MP 配置编辑、数据目录（ROOT）设置。
+- VC:MP 客户端配置由启动器自己管理：固定在 `<ROOT>\game_data\vcmp_config.txt`，不再自动查找游戏目录/AppData，也不再提供自定义 vcmp_config 路径；缺失或为空时写入用户提供的 04beta 默认配置（`crates/launcher_core/assets/vcmp_config.txt`）。
+- 数据目录 ROOT 支持自定义：`--root <PATH>` > 环境变量 `VCMP_LAUNCHER_ROOT` > exe 同目录 `vcmp_root.txt`（一行路径）> 默认 `<exe dir>\.vcmp`。设置页写 `vcmp_root.txt`，重启启动器后生效；现有数据不自动迁移。
 
 ## 3. 数据与配置
 
-启动器数据根：exe 同目录的 `.vcmp\`（启动器自己的东西不写 AppData）：
+启动器数据根 ROOT 默认是 exe 同目录的 `.vcmp\`（启动器自己的东西不写 AppData）；可用 `--root <PATH>`、环境变量 `VCMP_LAUNCHER_ROOT` 或 exe 同目录的 `vcmp_root.txt`（一行路径，相对路径相对 exe 目录）覆盖，优先级同此顺序。设置页的“数据目录（ROOT）”写 `vcmp_root.txt`，需要重启生效：
 
 ```text
-<exe dir>\.vcmp\
+<exe dir>\vcmp_root.txt    # 可选；自定义 ROOT 的指针文件（不属于 ROOT 本身）
+<exe dir>\.vcmp\            # 默认 ROOT
   config.toml
-  versions\<版本>\       # 客户端版本，例如 0.4.7.1、04rel006
-  game_data\              # 游戏运行数据（.appdata 等）
-  appdata.db              # sqlite（收藏/历史）
-  libs\vcmp_core.exe      # 启动时解包的注入器
+  versions\<版本>\          # 客户端版本，例如 0.4.7.1、04rel006
+  game_data\
+    vcmp_config.txt         # VC:MP 客户端配置（唯一权威副本）
+    .appdata / serverlogs / store
+  appdata.db                # sqlite（收藏/历史）
+  libs\vcmp_core.exe        # 启动时解包的注入器
   logs\YYYY-MM-DD.log
 ```
 
@@ -57,7 +61,7 @@ proxy = ""                 # 空 = 直连；支持 host:port（自动补 http://
 game_exe = "D:\\Files\\VC\\gta-vc.exe"
 username = "2b2ttianxiu"
 profiles = ["2b2ttianxiu", "..."]
-vcmp_config = ""           # 空 = 自动；可指定 vcmp_config.txt 绝对路径
+# vcmp_config 字段已移除（VC:MP 配置固定为 <ROOT>/game_data/vcmp_config.txt）
 
 [ui]
 accent = "#0fc6c2"
@@ -66,12 +70,11 @@ font_size = 13
 custom_css = ""
 ```
 
-VC:MP 客户端配置优先级（`vcmp_config_path`）：
+VC:MP 客户端配置（`launcher_core::vcmp_config`）：
 
-1. `[game] vcmp_config` 自定义路径
-2. `<GTA:VC>\VCMP\04beta\vcmp_config.txt`（以及 `VCMP\*`）
-3. `%APPDATA%\VCMP\04beta\vcmp_config.txt`（以及 `%APPDATA%\VCMP\*`）
-4. 都不存在 → 默认在游戏目录 `VCMP\04beta` 创建
+1. 唯一权威路径：`<ROOT>\game_data\vcmp_config.txt`；不存在或为空时写入内置默认配置（`crates/launcher_core/assets/vcmp_config.txt`，来自用户提供的 VC:MP 04beta 默认配置，CRLF 原样保留）。
+2. 启动时 `link::create_symlink` 把 `<ROOT>\versions\<版本>\vcmp_config.txt` 硬链接到它，游戏客户端（从版本目录加载 `vcmp-game.dll`）实际读的就是这份文件；设置页保存直接写 game_data 中的文件。
+3. 不再读取/写入 `<GTA:VC>\VCMP\*` 或 `%APPDATA%\VCMP\*` 的旧配置；`[game] vcmp_config` 字段已删除（旧配置文件中的该键会被 serde 忽略）。
 
 旧目录资源扫描（“搜索旧目录”）会看：`%APPDATA%\VCMP`、旧启动器 `appdata\versions`、游戏目录 `VCMP\*`，把带 `version.txt` / `vcmp-game.dll` 的客户端复制进 `.vcmp\versions`。
 
@@ -83,13 +86,13 @@ VC:MP 客户端配置优先级（`vcmp_config_path`）：
 - 客户端：内置 build 表（0.4.7.1 / 0.4.7.0 / 04rel006 / 04rel005 / 04rel004 / 04rel003），状态与安装；下载/全部下载/取消；旧目录扫描
 - 加入服务器：按服务器 `version` 自动匹配；缺版本在对话框内下载并显示进度；无密码不显示密码框
 - 玩家 profiles（设置页）
-- 设置页：外观（主题/强调色/字号/CSS）、游戏路径/浏览、网络/代理、VC:MP 配置编辑（路径+浏览+自动）
+- 设置页：外观（主题/强调色/字号/CSS）、游戏路径/浏览、网络/代理、VC:MP 配置编辑（固定 `<ROOT>/game_data/vcmp_config.txt`）、数据目录（ROOT）自定义（写 `vcmp_root.txt`，重启生效）
 - 关于页：版本（Tauri `getVersion()`）、功能、链接
 - 单实例：`tauri-plugin-single-instance`，重复启动聚焦已有窗口
 
 ## 5. 关键后端命令（src-tauri/bridge.rs）
 
-`get_config` / `set_config`、`fetch_internet_servers`、`ping_server`、`pick_game_exe`、`list_versions`、`list_installed_versions`、`scan_legacy_versions`、`download_version`、`cancel_download`、`random_object_id`、`list_favourites` / `add_favourite` / `remove_favourite`、`list_history`、`read_vcmp_config` / `save_vcmp_config` / `pick_vcmp_config`、`launch`。
+`get_config` / `set_config`、`fetch_internet_servers`、`ping_server`、`pick_game_exe`、`list_versions`、`list_installed_versions`、`scan_legacy_versions`、`download_version`、`cancel_download`、`random_object_id`、`list_favourites` / `add_favourite` / `remove_favourite`、`list_history`、`read_vcmp_config` / `save_vcmp_config`（无 path 参数，固定 game_data/vcmp_config.txt）、`get_data_root` / `set_data_root` / `pick_data_root`、`launch`。
 
 - 下载取消：`download_version` 用 `tokio::select!` + `Notify`，`cancel_download(echo_id)` 触发；前端在进度旁显示取消按钮。
 - 域名：`Server.ip` 现在是 `String`；查询用 `tokio::net::lookup_host`，启动前 `to_socket_addrs` 解析 IPv4。
@@ -150,6 +153,7 @@ VC:MP 客户端配置优先级（`vcmp_config_path`）：
 11. **Windows 7 报「无法定位程序输入点 ProcessPrng 于 bcryptprimitives.dll」**：根因是 Rust std 1.78+ 默认目标静态导入 Win10 的 `bcryptprimitives!ProcessPrng`；Tauri 2.12 起又叠加 `windows` 0.62 / `windows-sys` 0.61 链接 Win8+ 的 `combase.dll`。修复 = Tauri 2.11.6 + windows-rs 0.61/0.60 + 用 `*-win7-windows-msvc` 目标 + `-Z build-std=std`（std 在 win7 目标下改用 advapi32!RtlGenRandom）。另外 Win7 仍需 **WebView2 Runtime 109**（微软最后支持 Win7 的版本）；Tauri 2.11 的 bootstrapper/msi 在 Win7 上已不能安装，需用户手动装旧版 Evergreen/离线安装包。
 12. **win7 目标专属编译坑**：`target_vendor = "win7"` 会让只认 `pc` 的宏/链接段判断失败。已发现 `ctor`（tauri-utils 的 `starting_binary`）会在编译期报 `#[ctor]/#[dtor] is not supported on the current target`，用 `vendor/ctor`+`vendor/dtor` 补丁解决。以后新增依赖若在 win7 目标编译失败，先搜 `target_vendor = "pc"` / `compile_error!` 这类目标判断。旧版 `windows-targets/windows_*_msvc`（0.42/0.48）的 build.rs 只认精确 triple，会报 `LNK1181: cannot open input file 'windows.0.48.5.lib'`；当前已把 winapi-util 的 windows-sys 边在 Cargo.lock 里调到 0.60.2，Windows 图里只剩 windows-sys 0.59/0.60.2（windows-targets 0.52.6/0.53.5）。
 13. 之前 `.cargo/config.toml` 给 `*-pc-windows-msvc` 加了 `/SUBSYSTEM:CONSOLE`，导致 Tauri GUI release 也带黑色控制台窗口（截图里那个黑框）。现已改为只给 win7 目标设置：launcher `/SUBSYSTEM:WINDOWS,6.01`、vcmp_core `/SUBSYSTEM:CONSOLE,6.01`，并加 `+crt-static`。
+14. **自定义 ROOT 的启动时机**：`constant::ROOT` 是 `LazyLock`，进程启动后不会变；设置页改 `vcmp_root.txt` 后必须重启启动器才生效（当前不自动迁移旧数据）。若用 `--root` 或 `VCMP_LAUNCHER_ROOT` 启动，设置页会锁定 ROOT 编辑并提示改启动参数/环境变量。设置 `set_data_root` 会先创建目标目录并做可写探测，再写指针文件。
 
 ## 10. 待办 / 后续
 
@@ -175,7 +179,7 @@ CARGO_HOME=$PWD/.cargo-home RUSTC_BOOTSTRAP=1 cargo +stable check -p vcmp_core \
 # 构建机同步（示例）
 git bundle create /tmp/vN.bundle --all
 scp -i ~/.ssh/id_personal /tmp/vN.bundle Administrator@10.233.0.246:D:/develop_workspaces/
-# 然后在构建机：fetch/reset + pnpm tauri build --no-bundle（环境变量见 §7）
+# 然后在构建机：fetch/reset + pnpm build + cargo build -p vcmp_launcher --release --bins --target x86_64-win7-windows-msvc --features tauri/custom-protocol -Z build-std=std --locked（环境变量见 §7）
 
 # 发布
 git tag vX.Y.Z && git push origin vX.Y.Z          # 稳定版

@@ -131,9 +131,33 @@ export async function download(version: string): Promise<InstalledVersion> {
     };
 }
 
+export function dataRoot() {
+    return {
+        current_root: 'D:\\develop_workspaces\\vcmp_launcher_v3\\target\\release\\.vcmp',
+        default_root: 'D:\\develop_workspaces\\vcmp_launcher_v3\\target\\release\\.vcmp',
+        configured_root:
+            'D:\\develop_workspaces\\vcmp_launcher_v3\\target\\release\\.vcmp',
+        pointer_file:
+            'D:\\develop_workspaces\\vcmp_launcher_v3\\target\\release\\vcmp_root.txt',
+        source: 'default',
+        restart_required: false,
+    };
+}
+
+export function setDataRoot(path: string) {
+    const info = dataRoot();
+    const configured = path || info.default_root;
+    return {
+        ...info,
+        configured_root: configured,
+        source: path ? 'pointer' : 'default',
+        restart_required: configured !== info.current_root,
+    };
+}
+
 export function vcmpConfig() {
     return {
-        path: 'D:\\VC\\VCMP\\04beta\\vcmp_config.txt',
+        path: 'D:\\develop_workspaces\\vcmp_launcher_v3\\target\\release\\.vcmp\\game_data\\vcmp_config.txt',
         content:
             'game_antialias 0\n' +
             'game_windowed 1\n' +
@@ -147,7 +171,7 @@ export function vcmpConfig() {
 
 export function saveVcmpConfig(content: string) {
     return {
-        path: 'D:\\VC\\VCMP\\04beta\\vcmp_config.txt',
+        path: 'D:\\develop_workspaces\\vcmp_launcher_v3\\target\\release\\.vcmp\\game_data\\vcmp_config.txt',
         content,
         exists: true,
     };

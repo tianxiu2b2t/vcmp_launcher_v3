@@ -13,6 +13,13 @@ pub fn unpack() {
 
 pub fn init() {
     unpack();
+    if let Err(error) = crate::vcmp_config::ensure_default() {
+        event!(
+            tracing::Level::ERROR,
+            "Failed to create default vcmp_config.txt: {}",
+            error
+        );
+    }
 }
 
 fn resolve_ipv4(host: &str, port: u16) -> anyhow::Result<std::net::Ipv4Addr> {

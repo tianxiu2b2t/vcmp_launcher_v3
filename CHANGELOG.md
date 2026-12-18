@@ -3,6 +3,27 @@
 > 记录本仓库的实际改动，**精确到时间（时区 UTC，括号内为 UTC+8）**。
 > 格式：`## [YYYY-MM-DD HH:MM UTC (HH:MM UTC+8)] 标题`，下面按「新增 / 修改 / 验证 / 备注」列出具体内容。
 
+## [2026-12-18 16:30 UTC (2026-12-18 22:30 UTC+8)] VC:MP 配置改由启动器托管（game_data/vcmp_config.txt）+ 自定义数据目录 ROOT
+
+### 新增
+- 内置 VC:MP 0.4 默认客户端配置（`crates/launcher_core/assets/vcmp_config.txt`，来自用户提供的 04beta 配置，CRLF 原样保留）；`<ROOT>/game_data/vcmp_config.txt` 缺失或为空时自动写入默认配置。
+- 自定义数据目录 ROOT：`--root <PATH>` > 环境变量 `VCMP_LAUNCHER_ROOT` > exe 同目录 `vcmp_root.txt`（一行路径）> 默认 `<exe dir>/.vcmp`。设置页新增“数据目录（ROOT）”卡片（当前路径、输入、浏览、应用/恢复默认、重启生效提示；用 `--root`/环境变量启动时锁定编辑）。
+- Tauri 命令 `get_data_root` / `set_data_root` / `pick_data_root`；`set_data_root` 会创建目标目录并做可写探测后写指针文件。
+
+### 修改
+- `read_vcmp_config` / `save_vcmp_config` 不再接受 path 参数，固定读写 `<ROOT>/game_data/vcmp_config.txt`；删除游戏目录/AppData 自动探测与 `pick_vcmp_config` 命令。
+- `[game] vcmp_config` 字段移除（旧配置里的键会被 serde 忽略）；设置页去掉 VC:MP 配置路径输入/浏览/自动按钮，只显示托管路径并编辑内容。
+- `link::create_symlink` 在建立硬链接前先确保默认配置存在；`launch::init` 启动时也创建默认配置。
+- 默认 ROOT 改为绝对路径（发布版 `<exe dir>/.vcmp`，debug 仍是 `runner/.vcmp`），并在 `constant::RootSource` 记录来源（arg/env/pointer/default）。
+
+### 验证
+- `cargo +stable test -p launcher_core --locked` 13 passed / 1 ignored（新增默认配置存在性/幂等测试）；`pnpm build` 通过。
+- Windows 构建与 Win7 真机行为待 CI 与用户确认。
+
+### 备注
+- 切换 ROOT 不会自动迁移旧数据；旧根目录里的 versions/logs 等仍在原处（界面已提示）。
+- VC:MP 客户端实际读取的 `<ROOT>/versions/<版本>/vcmp_config.txt` 是 `game_data/vcmp_config.txt` 的硬链接（启动时重建），因此在设置页保存即对游戏生效。
+
 ## [2026-12-18 14:30 UTC (2026-12-18 22:30 UTC+8)] Windows 7 兼容：修复 ProcessPrng / bcryptprimitives 启动失败
 
 ### 修改

@@ -11,3 +11,4 @@ pub mod resource;
 pub mod launch;
 pub mod database;
 pub mod link;
+pub mod vcmp_config;

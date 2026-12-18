@@ -79,6 +79,11 @@ fn create_symlink_for_dir(src: impl AsRef<Path>, dst: impl AsRef<Path>) -> anyho
 }
 
 pub fn create_symlink(version: &str) -> anyhow::Result<()> {
+    // vcmp_config.txt 由启动器统一维护，缺失/为空时先写入默认配置，
+    // 再硬链接到版本目录，避免游戏看到空配置。
+    crate::vcmp_config::ensure_default()
+        .map_err(|error| anyhow::anyhow!("failed to create default vcmp_config.txt: {error}"))?;
+
     let version_path = VERSIONS.join(version);
     for dir in SYMLINK_DIRS.iter() {
         let link = path::absolute(version_path.join(dir))?;

@@ -111,22 +111,38 @@ export interface VcmpConfigFile {
     exists: boolean;
 }
 
-export async function readVcmpConfig(path?: string): Promise<VcmpConfigFile> {
+export async function readVcmpConfig(): Promise<VcmpConfigFile> {
     if (isMock) return mock.vcmpConfig();
-    return await invoke('read_vcmp_config', { path: path || null });
+    return await invoke('read_vcmp_config');
 }
 
-export async function saveVcmpConfig(
-    content: string,
-    path?: string,
-): Promise<VcmpConfigFile> {
+export async function saveVcmpConfig(content: string): Promise<VcmpConfigFile> {
     if (isMock) return mock.saveVcmpConfig(content);
-    return await invoke('save_vcmp_config', { content, path: path || null });
+    return await invoke('save_vcmp_config', { content });
 }
 
-export async function pickVcmpConfig(): Promise<string | null> {
-    if (isMock) return 'D:\\VC\\VCMP\\04beta\\vcmp_config.txt';
-    return await invoke('pick_vcmp_config');
+export interface DataRootInfo {
+    current_root: string;
+    default_root: string;
+    configured_root: string;
+    pointer_file: string;
+    source: string;
+    restart_required: boolean;
+}
+
+export async function getDataRoot(): Promise<DataRootInfo> {
+    if (isMock) return mock.dataRoot();
+    return await invoke('get_data_root');
+}
+
+export async function setDataRoot(path?: string | null): Promise<DataRootInfo> {
+    if (isMock) return mock.setDataRoot(path ?? '');
+    return await invoke('set_data_root', { path: path || null });
+}
+
+export async function pickDataRoot(): Promise<string | null> {
+    if (isMock) return 'D:\\VCMPData';
+    return await invoke('pick_data_root');
 }
 
 

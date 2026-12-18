@@ -29,9 +29,6 @@ pub struct GameConfig {
     /// 多个昵称配置（profiles），`username` 是当前使用的那个。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub profiles: Vec<String>,
-    /// 手动指定的 VC:MP 客户端配置文件；空表示自动查找。
-    #[serde(skip_serializing_if = "is_empty")]
-    pub vcmp_config: Option<String>,
 }
 
 impl Default for InternetConfig {

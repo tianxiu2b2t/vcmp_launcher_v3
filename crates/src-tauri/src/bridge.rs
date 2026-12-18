@@ -169,103 +169,157 @@ pub struct VcmpConfigFile {
     pub exists: bool,
 }
 
-fn vcmp_config_path(custom: Option<&str>) -> Result<std::path::PathBuf, String> {
-    if let Some(path) = custom {
-        let path = path.trim();
-        if !path.is_empty() {
-            return Ok(std::path::PathBuf::from(path));
-        }
-    }
-
-    let mut candidates = Vec::new();
-    let mut default_path = None;
-
-    // 优先使用游戏目录下的 VCMP（便于便携安装，也不会写用户 AppData）。
-    if let Some(game_dir) = launcher_core::config::get_config().game.game_dir() {
-        let base = game_dir.join("VCMP");
-        let preferred = base.join("04beta").join("vcmp_config.txt");
-        default_path.get_or_insert(preferred.clone());
-        candidates.push(preferred);
-        if let Ok(entries) = std::fs::read_dir(&base) {
-            for entry in entries.flatten() {
-                candidates.push(entry.path().join("vcmp_config.txt"));
-            }
-        }
-    }
-
-    // 旧版客户端可能已经把配置写在 %APPDATA%\VCMP\<version>\，作为回退。
-    if let Some(appdata) = std::env::var_os("APPDATA") {
-        let base = std::path::PathBuf::from(appdata).join("VCMP");
-        let preferred = base.join("04beta").join("vcmp_config.txt");
-        default_path.get_or_insert(preferred.clone());
-        candidates.push(preferred);
-        if let Ok(entries) = std::fs::read_dir(&base) {
-            for entry in entries.flatten() {
-                candidates.push(entry.path().join("vcmp_config.txt"));
-            }
-        }
-    }
-
-    for candidate in &candidates {
-        if candidate.exists() {
-            return Ok(candidate.clone());
-        }
-    }
-    default_path
-        .or_else(|| candidates.into_iter().next())
-        .ok_or_else(|| "找不到 VC:MP 配置目录".to_string())
-}
-
-/// 读取 \VCMP\04beta\vcmp_config.txt（找不到时自动尝试 VCMP 下其他版本目录）。
+/// 读取 <ROOT>/game_data/vcmp_config.txt；不存在/为空时先写入内置默认配置。
 #[tauri::command]
-pub fn read_vcmp_config(path: Option<String>) -> Result<VcmpConfigFile, String> {
-    let path = vcmp_config_path(path.as_deref())?;
-    let exists = path.exists();
-    let content = if exists {
-        std::fs::read_to_string(&path).map_err(|error| error.to_string())?
-    } else {
-        String::new()
-    };
+pub fn read_vcmp_config() -> Result<VcmpConfigFile, String> {
+    let (path, content) =
+        launcher_core::vcmp_config::read_to_string().map_err(|error| error.to_string())?;
     Ok(VcmpConfigFile {
         path: path.to_string_lossy().to_string(),
         content,
-        exists,
-    })
-}
-
-/// 保存 VC:MP 客户端配置（文件不存在时创建）。
-#[tauri::command]
-pub fn save_vcmp_config(
-    content: String,
-    path: Option<String>,
-) -> Result<VcmpConfigFile, String> {
-    let path = vcmp_config_path(path.as_deref())?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-    }
-    std::fs::write(&path, content).map_err(|error| error.to_string())?;
-    Ok(VcmpConfigFile {
-        path: path.to_string_lossy().to_string(),
-        content: std::fs::read_to_string(&path).map_err(|error| error.to_string())?,
         exists: true,
     })
 }
 
-
+/// 保存 VC:MP 客户端配置到 <ROOT>/game_data/vcmp_config.txt。
 #[tauri::command]
-pub fn scan_legacy_versions() -> Vec<String> {
-    launcher_core::builds::import_legacy_versions()
+pub fn save_vcmp_config(content: String) -> Result<VcmpConfigFile, String> {
+    let path = launcher_core::vcmp_config::write(&content).map_err(|error| error.to_string())?;
+    Ok(VcmpConfigFile {
+        path: path.to_string_lossy().to_string(),
+        content,
+        exists: true,
+    })
+}
+
+#[derive(serde::Serialize)]
+pub struct DataRootInfo {
+    /// 本次启动实际使用的数据根。
+    pub current_root: String,
+    /// 默认数据根（exe 同目录 .vcmp）。
+    pub default_root: String,
+    /// 下次启动将使用的数据根（按指针文件计算）。
+    pub configured_root: String,
+    /// exe 同目录的指针文件路径（vcmp_root.txt）。
+    pub pointer_file: String,
+    /// 本次启动的数据根来源：arg / env / pointer / default。
+    pub source: String,
+    /// 修改数据根后需要重启启动器才会切换。
+    pub restart_required: bool,
+}
+
+fn data_root_info() -> DataRootInfo {
+    use launcher_core::constant::{self, RootSource};
+
+    let current = constant::ROOT.to_path_buf();
+    let default = constant::default_root();
+    let configured = constant::configured_root();
+    let source = constant::root_source();
+    let restart_required = matches!(source, RootSource::Pointer | RootSource::Default)
+        && current != configured;
+
+    DataRootInfo {
+        current_root: current.to_string_lossy().to_string(),
+        default_root: default.to_string_lossy().to_string(),
+        configured_root: configured.to_string_lossy().to_string(),
+        pointer_file: constant::root_pointer_path()
+            .to_string_lossy()
+            .to_string(),
+        source: source.as_str().to_string(),
+        restart_required,
+    }
 }
 
 #[tauri::command]
-pub async fn pick_vcmp_config(app: tauri::AppHandle) -> Option<String> {
+pub fn get_data_root() -> DataRootInfo {
+    data_root_info()
+}
+
+/// 设置数据根（写 exe 同目录 vcmp_root.txt；传空/None 恢复默认）。
+/// 新根目录会立即创建并做可写检查；当前进程不会切换，重启启动器后生效。
+#[tauri::command]
+pub fn set_data_root(path: Option<String>) -> Result<DataRootInfo, String> {
+    use launcher_core::constant::{self, RootSource};
+
+    let source = constant::root_source();
+    if matches!(source, RootSource::Arg) {
+        return Err(
+            "当前通过 --root 启动，无法在设置里修改数据目录；请修改启动参数。".to_string(),
+        );
+    }
+    if matches!(source, RootSource::Env) {
+        return Err(
+            "当前通过环境变量 VCMP_LAUNCHER_ROOT 指定数据目录，请先移除或修改该环境变量。"
+                .to_string(),
+        );
+    }
+
+    let base = constant::exe_dir();
+    let pointer = constant::root_pointer_path();
+    let default = constant::default_root();
+    let requested = path
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+
+    match requested {
+        Some(raw) => {
+            let target = std::path::PathBuf::from(raw);
+            let target = if target.is_absolute() {
+                target
+            } else {
+                base.join(target)
+            };
+            let target = std::path::absolute(&target).map_err(|error| error.to_string())?;
+
+            if target == default {
+                if pointer.exists() {
+                    std::fs::remove_file(&pointer).map_err(|error| {
+                        format!("无法删除 {}: {error}", pointer.display())
+                    })?;
+                }
+            } else {
+                std::fs::create_dir_all(&target).map_err(|error| {
+                    format!("无法创建数据目录 {}: {error}", target.display())
+                })?;
+                let probe = target.join(".vcmp_write_test");
+                std::fs::write(&probe, b"").map_err(|error| {
+                    format!("数据目录不可写 {}: {error}", target.display())
+                })?;
+                let _ = std::fs::remove_file(&probe);
+
+                if let Some(parent) = pointer.parent() {
+                    std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+                }
+                let text = format!("{}\n", target.to_string_lossy());
+                std::fs::write(&pointer, text)
+                    .map_err(|error| format!("无法写入 {}: {error}", pointer.display()))?;
+            }
+        }
+        None => {
+            if pointer.exists() {
+                std::fs::remove_file(&pointer)
+                    .map_err(|error| format!("无法删除 {}: {error}", pointer.display()))?;
+            }
+        }
+    }
+
+    Ok(data_root_info())
+}
+
+#[tauri::command]
+pub fn pick_data_root(app: tauri::AppHandle) -> Option<String> {
     use tauri_plugin_dialog::DialogExt;
 
     app.dialog()
         .file()
-        .add_filter("VC:MP config", &["txt", "ini"])
-        .blocking_pick_file()
+        .blocking_pick_folder()
         .and_then(|path| path.into_path().ok())
         .map(|path| path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+pub fn scan_legacy_versions() -> Vec<String> {
+    launcher_core::builds::import_legacy_versions()
 }
 

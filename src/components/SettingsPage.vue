@@ -62,21 +62,6 @@
 
             <section class="card">
                 <h3>{{ $t('settings.vcmpTitle') }}</h3>
-                <div class="vcmp-pathrow">
-                    <input
-                        v-model="config.game.vcmp_config"
-                        class="mono"
-                        type="text"
-                        :placeholder="$t('settings.vcmpAutoPath')"
-                        @change="loadVcmp"
-                    />
-                    <button class="small" @click="browseVcmp">
-                        {{ $t('settings.browse') }}
-                    </button>
-                    <button class="small" @click="clearVcmpPath">
-                        {{ $t('settings.vcmpAuto') }}
-                    </button>
-                </div>
                 <p class="vcmp-path mono">
                     {{ vcmpPath || $t('settings.vcmpNoPath') }}
                 </p>
@@ -151,6 +136,51 @@
             </section>
 
             <section class="card">
+                <h3>{{ $t('settings.dataRootTitle') }}</h3>
+                <p class="vcmp-path mono">
+                    {{ dataRoot?.current_root || '...' }}
+                </p>
+                <div class="vcmp-pathrow">
+                    <input
+                        v-model="rootInput"
+                        class="mono"
+                        type="text"
+                        :placeholder="dataRoot?.default_root || ''"
+                        :disabled="rootLocked"
+                    />
+                    <button class="small" :disabled="rootLocked" @click="browseRoot">
+                        {{ $t('settings.browse') }}
+                    </button>
+                    <button
+                        class="small"
+                        :disabled="rootLocked || rootSaving"
+                        @click="applyRoot(rootInput)"
+                    >
+                        {{ $t('settings.dataRootApply') }}
+                    </button>
+                    <button
+                        class="small"
+                        :disabled="rootLocked || rootSaving"
+                        @click="applyRoot('')"
+                    >
+                        {{ $t('settings.dataRootReset') }}
+                    </button>
+                </div>
+                <p class="vcmp-hint">{{ $t('settings.dataRootHint') }}</p>
+                <p v-if="rootLocked" class="vcmp-hint warn">
+                    {{ $t('settings.dataRootLocked') }}
+                </p>
+                <p v-if="dataRoot?.restart_required" class="vcmp-hint warn">
+                    {{ $t('settings.dataRootRestart') }}
+                </p>
+                <p v-if="rootStatus" class="ok">{{ rootStatus }}</p>
+                <p v-if="rootError" class="error">{{ rootError }}</p>
+                <p class="vcmp-hint mono">
+                    {{ $t('settings.dataRootPointer', { path: dataRoot?.pointer_file || '' }) }}
+                </p>
+            </section>
+
+            <section class="card">
                 <h3>{{ $t('settings.network') }}</h3>
 
                 <label class="row">
@@ -190,11 +220,14 @@ import VersionList from './VersionList.vue';
 import { config } from '../constants';
 import {
     errorMessage,
+    getDataRoot,
+    pickDataRoot,
     pickGameExe,
-    pickVcmpConfig,
     readVcmpConfig,
     saveVcmpConfig,
+    setDataRoot,
 } from '../bridge';
+import type { DataRootInfo } from '../bridge';
 
 const emit = defineEmits<{ (event: 'close'): void }>();
 const { t } = useI18n();
@@ -206,12 +239,58 @@ const vcmpExists = ref(true);
 const vcmpSaving = ref(false);
 const vcmpStatus = ref('');
 const vcmpError = ref('');
+const dataRoot = ref<DataRootInfo | null>(null);
+const rootInput = ref('');
+const rootSaving = ref(false);
+const rootStatus = ref('');
+const rootError = ref('');
+const rootLocked = computed(
+    () => dataRoot.value?.source === 'arg' || dataRoot.value?.source === 'env',
+);
+
+function editableRoot(info: DataRootInfo): string {
+    return info.configured_root === info.default_root ? '' : info.configured_root;
+}
+
+async function loadDataRoot() {
+    rootError.value = '';
+    try {
+        dataRoot.value = await getDataRoot();
+        rootInput.value = editableRoot(dataRoot.value);
+    } catch (reason) {
+        rootError.value = errorMessage(reason);
+    }
+}
+
+async function browseRoot() {
+    const selected = await pickDataRoot();
+    if (selected) {
+        rootInput.value = selected;
+    }
+}
+
+async function applyRoot(value: string) {
+    rootSaving.value = true;
+    rootError.value = '';
+    rootStatus.value = '';
+    try {
+        dataRoot.value = await setDataRoot(value);
+        rootInput.value = editableRoot(dataRoot.value);
+        rootStatus.value = dataRoot.value.restart_required
+            ? t('settings.dataRootSaved')
+            : t('settings.dataRootUnchanged');
+    } catch (reason) {
+        rootError.value = errorMessage(reason);
+    } finally {
+        rootSaving.value = false;
+    }
+}
 
 async function loadVcmp() {
     vcmpError.value = '';
     vcmpStatus.value = '';
     try {
-        const file = await readVcmpConfig(config.value.game.vcmp_config);
+        const file = await readVcmpConfig();
         vcmpPath.value = file.path;
         vcmpText.value = file.content;
         vcmpExists.value = file.exists;
@@ -220,28 +299,12 @@ async function loadVcmp() {
     }
 }
 
-async function browseVcmp() {
-    const selected = await pickVcmpConfig();
-    if (selected) {
-        config.value.game.vcmp_config = selected;
-        await loadVcmp();
-    }
-}
-
-async function clearVcmpPath() {
-    config.value.game.vcmp_config = '';
-    await loadVcmp();
-}
-
 async function saveVcmp() {
     vcmpSaving.value = true;
     vcmpError.value = '';
     vcmpStatus.value = '';
     try {
-        const file = await saveVcmpConfig(
-            vcmpText.value,
-            config.value.game.vcmp_config,
-        );
+        const file = await saveVcmpConfig(vcmpText.value);
         vcmpPath.value = file.path;
         vcmpExists.value = true;
         vcmpStatus.value = t('settings.vcmpSaved');
@@ -260,6 +323,7 @@ const profiles = computed(() => config.value.game.profiles ?? []);
 
 onMounted(() => {
     loadVcmp();
+    loadDataRoot();
     if (!config.value.game.profiles) {
         config.value.game.profiles = config.value.game.username
             ? [config.value.game.username]
