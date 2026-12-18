@@ -18,7 +18,7 @@
 
 ### 验证
 - `cargo +stable test -p launcher_core --locked` 13 passed / 1 ignored（新增默认配置存在性/幂等测试）；`pnpm build` 通过。
-- Windows 构建与 Win7 真机行为待 CI 与用户确认。
+- GitHub Actions CI run `50338160213` 全绿（frontend / Linux tests / Windows win7 构建与验证通过）；Win7 真机行为待用户确认。
 
 ### 备注
 - 切换 ROOT 不会自动迁移旧数据；旧根目录里的 versions/logs 等仍在原处（界面已提示）。
