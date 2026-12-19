@@ -14,7 +14,7 @@
   - `crates/src-tauri`：Tauri 命令桥 + 单实例插件 + 文件对话框
 - 前端：`src/`（无 vue-router，`App.vue` 直接渲染 `Launcher.vue`；设置/关于为页面切换）
 - 版本：`package.json` / `tauri.conf.json` / 三个 workspace crate 当前 `0.2.1`；CI 发布时按 tag/日期覆盖 `tauri.conf.json` 和 `package.json` 版本号（`Cargo.toml` 不随 tag 改，关于页用 `tauri.conf.json` 的版本）
-- 当前 HEAD：`4cfe440`（点击服务器行刷新该服务器信息；版本号 0.2.1）。此前：`0ad7704` 互联网/官方标签点击自动刷新 + SignPath 暂缓 + 版本 0.2.0；`b2e4314` 曾接入 SignPath（已撤销）；`66ff641` 收藏地址校验修复 + 服务器表格列宽拖动/记忆；`18376a8` 标题栏/switchbar 抖动修复 + 启动 profile 选择 + 关于页构建信息 + 重复启动提示音；`300ca8b` 设置页 switchbar 分节/可选来源迁移/隐藏引导配置 `.vcmp_launcher.toml`/首次启动关于/隐藏 vcmp_core 控制台；`1b7968d` 迁移 `%APPDATA%\VCMP\04beta` 运行数据到 `game_data`；`7e04ecd` VC:MP 配置固定托管 + 内置默认配置 + 自定义 ROOT；`3a4fb19` Windows 7 兼容
+- 当前 HEAD：`8d9f19a`（接入 vcmp_downloader：加入服务器前预下载 store 资源）。此前：`4cfe440` 点击服务器行刷新 + 版本 0.2.1；`0ad7704` 互联网/官方标签自动刷新 + SignPath 暂缓 + 版本 0.2.0；`b2e4314` 曾接入 SignPath（已撤销）；`66ff641` 收藏地址校验修复 + 服务器表格列宽拖动/记忆；`18376a8` 标题栏/switchbar 抖动修复 + 启动 profile 选择 + 关于页构建信息 + 重复启动提示音；`300ca8b` 设置页 switchbar 分节/可选来源迁移/隐藏引导配置 `.vcmp_launcher.toml`/首次启动关于/隐藏 vcmp_core 控制台；`1b7968d` 迁移 `%APPDATA%\VCMP\04beta` 运行数据到 `game_data`；`7e04ecd` VC:MP 配置固定托管 + 内置默认配置 + 自定义 ROOT；`3a4fb19` Windows 7 兼容
 - 已发布稳定版：v0.1.0、v0.1.1、v0.1.2、v0.1.3、v0.1.5、v0.1.6、v0.1.7、v0.1.8、v0.1.9、v0.2.0、v0.2.1（v0.1.4 因未提交 Cargo.lock 失败，未产出；v0.2.0 无签名，v0.2.1 含“点击服务器行刷新”）
 - Nightly：tag `nightly`（prerelease），当前停在 `0.1.0-nightly.20261213` 旧构建，需要用 `nightly-*` 标签重新触发
 - Release 页面：<https://github.com/tianxiu2b2t/vcmp_launcher_v3/releases>
