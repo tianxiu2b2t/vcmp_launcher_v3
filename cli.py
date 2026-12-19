@@ -140,7 +140,7 @@ if __name__ == "__main__":
             raise SystemExit("cli.py build 需要在 Windows（或 GitHub Actions）上交叉链接 MSVC 目标")
         # `--release` 保留只为兼容旧用法；build 模式始终产出 Windows 7 兼容的 release 产物。
         build_vcmp_core(VCMP_TARGET, win7=True)
-        build_vcmp_downloader(LAUNCHER_TARGET, win7=True)
+        build_vcmp_downloader(VCMP_TARGET, win7=True)
         build_tauri_win7()
     else:
         build_vcmp_core(DEV_VCMP_TARGET, win7=False)

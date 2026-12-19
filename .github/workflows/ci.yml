@@ -103,14 +103,28 @@ jobs:
           New-Item -ItemType Directory -Force build | Out-Null
           Copy-Item target/i686-win7-windows-msvc/release/vcmp_core.exe build/vcmp_core.exe
 
-      - name: Build vcmp_downloader (x64, Windows 7)
-        run: cargo build -p downloader --release --bin vcmp_downloader --target x86_64-win7-windows-msvc -Z build-std=std --locked
+      - name: Build vcmp_downloader (i686, Windows 7)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          cargo build -p downloader --release --bin vcmp_downloader --target i686-win7-windows-msvc -Z build-std=std --locked 2>&1 | Tee-Object -FilePath downloader-build.log
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            $lines = @(Get-Content downloader-build.log)
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("### vcmp_downloader build failed" + [Environment]::NewLine + (($lines | Select-Object -Last 100) -join [Environment]::NewLine))
+            $hits = @($lines | Select-String -Pattern 'error(\[|:)|fatal error|LNK[0-9]{4}|failed to' | ForEach-Object { $_.Line })
+            $message = if ($hits.Count -gt 0) { ($hits | Select-Object -Last 30) -join [Environment]::NewLine } else { ($lines | Select-Object -Last 20) -join [Environment]::NewLine }
+            if ($message.Length -gt 3000) { $message = $message.Substring($message.Length - 3000) }
+            $escaped = $message.Replace('%', '%25').Replace([char]13, '%0D').Replace([char]10, '%0A')
+            Write-Host "::error title=vcmp_downloader build failed::$escaped"
+            exit $code
+          }
 
       - name: Stage vcmp_downloader for embedding
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force build | Out-Null
-          Copy-Item target/x86_64-win7-windows-msvc/release/vcmp_downloader.exe build/vcmp_downloader.exe
+          Copy-Item target/i686-win7-windows-msvc/release/vcmp_downloader.exe build/vcmp_downloader.exe
 
       - name: Test launcher_core
         run: cargo test -p launcher_core --locked
