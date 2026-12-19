@@ -10,7 +10,7 @@
 - 加入服务器对话框新增“服务器资源”区：下载/取消、百分比、文件数、当前文件、完成/取消/错误状态；下载到 `<ROOT>/game_data/store`（启动游戏时由 link.rs 复用）；资源下载期间禁用“启动”。
 - 新增 Tauri 命令 `download_store(server, version, password, echoId)`，复用 `cancel_download` 取消；解析下载器 stdout 的 JSON `progress` 事件并转发到同 echo_id 事件；解析 `download_done.failed`，非 0 视为失败。
 - `launcher_core::store_download`：版本→target 映射（0.4.7.1/0.4.7.0/04rel004/04rel006），目标目录与唯一假客户端名（`vcmpbot<8位hex>`，避免同名 ghost 会话）。
-- `cli.py`、CI/release/nightly 构建并 stage `vcmp_downloader.exe`；发布资产新增 `vcmp_downloader-$version.exe`；Win7 import 检查也覆盖 downloader。
+- `cli.py`、CI/release/nightly 构建并 stage `vcmp_downloader.exe`；发布资产新增 `vcmp_downloader-$version.exe`；Win7 import 检查也覆盖 downloader。downloader 使用 **i686-win7-windows-msvc**（console 子系统）构建：x86_64-win7 target 的 rustflags 被 launcher 固定为 `/SUBSYSTEM:WINDOWS,6.01`，直接给 downloader 用会链接失败。
 
 ### 修改
 - `launcher_core/build.rs` 同时注入 `VCMP_CORE_BYTES` 与 `VCMP_DOWNLOADER_BYTES`；Windows release 缺少任一构建产物会直接报错。
@@ -19,7 +19,7 @@
 ### 验证
 - `cargo test -p launcher_core --locked`：18 passed / 1 ignored（新增 3 个 store_download 测试）；`cargo check -p downloader --locked` 与 win7 target check 通过；`pnpm build` 通过。
 - 实测 vendored downloader：`--list-files` 读取 183.234.156.54:8189 的 111 个 store 文件；`--only script/main.nut --progress-json` 成功下载并输出 overall/file progress JSON（验证解析格式）。
-- 本轮未轮询 CI；完整签名/发布流程未触发。
+- Windows CI 通过（run `50492414219`）：vcmp_core/vcmp_downloader（i686）构建、Stage、launcher_core 测试、Tauri 构建、Win7 import 检查、artifact 上传均成功。未打新 tag。
 
 ### 备注
 - 资源下载入口在“加入服务器”对话框里；不支持 04rel003/04rel005（下载器协议不支持），会禁用按钮并提示。

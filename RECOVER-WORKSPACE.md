@@ -14,7 +14,7 @@
   - `crates/src-tauri`：Tauri 命令桥 + 单实例插件 + 文件对话框
 - 前端：`src/`（无 vue-router，`App.vue` 直接渲染 `Launcher.vue`；设置/关于为页面切换）
 - 版本：`package.json` / `tauri.conf.json` / 三个 workspace crate 当前 `0.2.1`；CI 发布时按 tag/日期覆盖 `tauri.conf.json` 和 `package.json` 版本号（`Cargo.toml` 不随 tag 改，关于页用 `tauri.conf.json` 的版本）
-- 当前 HEAD：`8d9f19a`（接入 vcmp_downloader：加入服务器前预下载 store 资源）。此前：`4cfe440` 点击服务器行刷新 + 版本 0.2.1；`0ad7704` 互联网/官方标签自动刷新 + SignPath 暂缓 + 版本 0.2.0；`b2e4314` 曾接入 SignPath（已撤销）；`66ff641` 收藏地址校验修复 + 服务器表格列宽拖动/记忆；`18376a8` 标题栏/switchbar 抖动修复 + 启动 profile 选择 + 关于页构建信息 + 重复启动提示音；`300ca8b` 设置页 switchbar 分节/可选来源迁移/隐藏引导配置 `.vcmp_launcher.toml`/首次启动关于/隐藏 vcmp_core 控制台；`1b7968d` 迁移 `%APPDATA%\VCMP\04beta` 运行数据到 `game_data`；`7e04ecd` VC:MP 配置固定托管 + 内置默认配置 + 自定义 ROOT；`3a4fb19` Windows 7 兼容
+- 当前 HEAD：`c50ffde`（接入 vcmp_downloader：加入服务器前预下载 store 资源；修复 downloader 用 i686 console target 构建）。此前：`4cfe440` 点击服务器行刷新 + 版本 0.2.1；`0ad7704` 互联网/官方标签自动刷新 + SignPath 暂缓 + 版本 0.2.0；`b2e4314` 曾接入 SignPath（已撤销）；`66ff641` 收藏地址校验修复 + 服务器表格列宽拖动/记忆；`18376a8` 标题栏/switchbar 抖动修复 + 启动 profile 选择 + 关于页构建信息 + 重复启动提示音；`300ca8b` 设置页 switchbar 分节/可选来源迁移/隐藏引导配置 `.vcmp_launcher.toml`/首次启动关于/隐藏 vcmp_core 控制台；`1b7968d` 迁移 `%APPDATA%\VCMP\04beta` 运行数据到 `game_data`；`7e04ecd` VC:MP 配置固定托管 + 内置默认配置 + 自定义 ROOT；`3a4fb19` Windows 7 兼容
 - 已发布稳定版：v0.1.0、v0.1.1、v0.1.2、v0.1.3、v0.1.5、v0.1.6、v0.1.7、v0.1.8、v0.1.9、v0.2.0、v0.2.1（v0.1.4 因未提交 Cargo.lock 失败，未产出；v0.2.0 无签名，v0.2.1 含“点击服务器行刷新”）
 - Nightly：tag `nightly`（prerelease），当前停在 `0.1.0-nightly.20261213` 旧构建，需要用 `nightly-*` 标签重新触发
 - Release 页面：<https://github.com/tianxiu2b2t/vcmp_launcher_v3/releases>
@@ -125,10 +125,10 @@ VC:MP 运行数据迁移（`launcher_core::appdata_migration`，启动时自动�
 - `.github/workflows/release.yml`：push `v*` 标签；版本 = tag 去掉 `v`；稳定 release（`make_latest: true`），附件含 `CHANGELOG.md`。当前**不签名**（无签名 release）；SignPath 两阶段签名的尝试保留在历史提交 `b2e4314`，相关 workflow 修改/文档已撤销，以后需要时再接入。
 - 发布/nightly 的版本计算步骤会写 `VCMP_BUILD_DATE` 到 `GITHUB_ENV`（`build.rs` 读它并注入关于页；本地构建则用当前 UTC 时间）；`VCMP_GIT_COMMIT` 优先取 `GITHUB_SHA` 前 7 位
 - Windows job 工具链：`nightly-2026-10-05` + `rust-src`（Win7 目标是 Tier-3，rustup 不分发 std）。构建命令必须带 `-Z build-std=std`：
-  - vcmp_downloader：`cargo build -p downloader --release --bin vcmp_downloader --target x86_64-win7-windows-msvc -Z build-std=std --locked`，stage 到 `build/vcmp_downloader.exe`（必须在 launcher 构建之前）；launcher_core/build.rs 会把它和 vcmp_core 一起嵌入
+  - vcmp_downloader：`cargo build -p downloader --release --bin vcmp_downloader --target i686-win7-windows-msvc -Z build-std=std --locked`，stage 到 `build/vcmp_downloader.exe`（必须在 launcher 构建之前）；launcher_core/build.rs 会把它和 vcmp_core 一起嵌入。**不要用 x86_64-win7 target**：.cargo/config.toml 给该 target 固定了 launcher 的 `/SUBSYSTEM:WINDOWS,6.01`，console 程序的 downloader 会链接失败（CI run 50491725784 证实）。
   - vcmp_core：`cargo build -p vcmp_core --release --target i686-win7-windows-msvc -Z build-std=std --locked`
   - launcher：先 `pnpm build`，再 `cargo build -p vcmp_launcher --release --bins --target x86_64-win7-windows-msvc --features tauri/custom-protocol -Z build-std=std --locked`（**不能**用 `pnpm tauri build`，Tauri CLI 会拒绝 rustup 不认识的目标）
-  - 产物路径：`target/x86_64-win7-windows-msvc/release/vcmp_launcher.exe`、`target/i686-win7-windows-msvc/release/vcmp_core.exe`、`target/x86_64-win7-windows-msvc/release/vcmp_downloader.exe`；发布资产额外包含 `vcmp_downloader-$version.exe`
+  - 产物路径：`target/x86_64-win7-windows-msvc/release/vcmp_launcher.exe`、`target/i686-win7-windows-msvc/release/vcmp_core.exe`、`target/i686-win7-windows-msvc/release/vcmp_downloader.exe`；发布资产额外包含 `vcmp_downloader-$version.exe`
   - CI 末尾跑 `scripts/verify-win7-imports.ps1`（`dumpbin /IMPORTS`）：`combase.dll` / `bcryptprimitives.dll` / `ProcessPrng` / Win8+ API 是 fatal；`EventSetInformation` 是 WebView2Loader 带来的已知项，只警告（Win7 SP1 需装 KB3080149）
 - 缓存：Windows job 用 `Swatinem/rust-cache@v2`，`shared-key: vcmp-windows`，`cache-on-failure: true`；pnpm 由 `setup-node` 缓存；CI/nightly/release 共享 Rust 缓存
 - 发布流程：`git tag vX.Y.Z && git push origin vX.Y.Z`；nightly：`git tag nightly-YYYYMMDD && git push origin nightly-YYYYMMDD`
@@ -184,13 +184,13 @@ VC:MP 运行数据迁移（`launcher_core::appdata_migration`，启动时自动�
 20. **host:port 校验**：`EditFavouriteModal` 曾写成 `/^([^:]+):(d+)$/`（漏了反斜杠），导致合法端口永远不匹配；现在统一用 `utils.parseAddress`。改地址相关逻辑时同时检查 `AddServerModal` / `EditFavouriteModal`。
 21. **服务器表列宽**：表格是 `table-layout: fixed` + `<colgroup>` 像素列宽 + 内联 table 总宽度；拖动表头右边缘的 `.col-resizer` 修改 `columnWidths`，`localStorage` key 是 `vcmp.serverColumnWidths`。`fitColumnsToWrap` 只优先改服务器名称列，不要改成用 ResizeObserver 重算所有列（会与拖动手柄打架/抖动）。
 22. **SignPath（暂缓）**：2026-12-18 曾接入两阶段签名（先签 `vcmp_core.exe` 再嵌入 launcher，再签 launcher），commit `b2e4314`；因需要额外配置 SignPath 项目/变量，按用户要求暂缓并撤销（workflow 恢复无签名，删除 `.signpath/` 和 `docs/SIGNPATH.md`）。以后重做时保留这些经验：必须先签 core 再嵌入，否则运行时解包出的 `<ROOT>/libs/vcmp_core.exe` 仍无签名；上传的 artifact 让 zip 根目录直接是 exe（`upload-artifact` 通配路径）；需要 `actions: read`、SignPath GitHub App 和 trusted build system，OSS 要求签名前步骤都在 GitHub 托管 runner。
-23. **store 资源下载器集成**：`crates/vcmp_downloader` 是 vendored 上游（包名 `downloader`；二进制名 `vcmp_downloader`）。构建顺序必须是 vcmp_core → vcmp_downloader → launcher；`launcher_core/build.rs` 把两者都嵌入并在 Windows release 缺失时报错，`launch::unpack` 写到 `<ROOT>/libs/`。下载器协议只支持 0.4.7.1/0.4.7.0/04rel004/04rel006；JOIN 文件名可能是 GBK/含空格（不要转 String 处理）；下载器 stdout 的 JSON progress 行是 `--progress-json` 输出，另有 `download_done` JSON（failed 非 0 要报错）。第一次测试用了固定名字 `vcmpbot` 被服务器断开，因为同名 ghost 会话；`store_download::bot_name()` 已生成唯一名。
+23. **store 资源下载器集成**：`crates/vcmp_downloader` 是 vendored 上游（包名 `downloader`；二进制名 `vcmp_downloader`）。构建顺序必须是 vcmp_core → vcmp_downloader → launcher；downloader 必须用 i686-win7 target（console 子系统），x86_64-win7 target 的 rustflags 强制 WINDOWS 子系统会导致链接失败；`launcher_core/build.rs` 把两者都嵌入并在 Windows release 缺失时报错，`launch::unpack` 写到 `<ROOT>/libs/`。下载器协议只支持 0.4.7.1/0.4.7.0/04rel004/04rel006；JOIN 文件名可能是 GBK/含空格（不要转 String 处理）；下载器 stdout 的 JSON progress 行是 `--progress-json` 输出，另有 `download_done` JSON（failed 非 0 要报错）。第一次测试用了固定名字 `vcmpbot` 被服务器断开，因为同名 ghost 会话；`store_download::bot_name()` 已生成唯一名。
 
 ## 10. 待办 / 后续
 
 - Nightly 需要重新触发：`git tag nightly-YYYYMMDD && git push origin nightly-YYYYMMDD`，让 `nightly` 追上最新功能（nightly 工作流当前不签名）
 - v0.2.0、v0.2.1 均已发布（无签名）：v0.2.0 在“点击服务器行刷新”之前打 tag；v0.2.1 是含该改动的后续补丁（release run `50379053516` 成功，附带 `vcmp_launcher-0.2.1.exe` / `vcmp_core-0.2.1.exe` / `CHANGELOG.md`）。SignPath 仍暂缓。
-- **store 资源下载（当前 HEAD）**：已接入 vcmp_downloader（vendored）、构建/embedding、JoinDialog 入口与进度/取消；版本号保持 0.2.1，尚未发 tag。需要发版时再 bump 版本并打 tag。
+- **store 资源下载（当前 HEAD）**：已接入 vcmp_downloader（vendored）、构建/embedding、JoinDialog 入口与进度/取消；Windows CI run `50492414219` 全绿（含 downloader i686 构建与 Win7 import 检查）；版本号保持 0.2.1，尚未发 tag。需要发版时再 bump 版本并打 tag。
 - 若用户在 `D:\apps\vcmp` 的安装看不到最新功能，确认其 Release 版本 ≥ v0.1.5；v0.1.8 已含单实例/自定义路径/日志修复
 - 启动失败排查：先看 `.vcmp\logs\YYYY-MM-DD.log` 和 `%APPDATA%\VCMP\04beta\debuglog.txt`；若日志有 `Launching vcmp-core ...` 且 debuglog 有 `Injecting phase`，说明游戏已拉起，问题在游戏/服务器连接，不是启动器
 - 可考虑：更细的下载队列/暂停、服务器密码收藏、稳定版自动更新（当前未做）
