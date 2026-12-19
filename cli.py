@@ -52,6 +52,42 @@ def build_vcmp_core(target: str, win7: bool):
     cp_build(Path(target) / "release" / "vcmp_core.exe")
 
 
+def build_vcmp_downloader(target: str | None, win7: bool):
+    if win7:
+        ensure_win7_toolchain()
+        cmd = [
+            "cargo",
+            f"+{TOOLCHAIN}",
+            "build",
+            "--locked",
+            "--release",
+            "-p",
+            "downloader",
+            "--bin",
+            "vcmp_downloader",
+        ]
+        if target:
+            cmd += ["--target", target]
+        cmd += ["-Z", "build-std=std"]
+    else:
+        cmd = [
+            "cargo",
+            "+stable",
+            "build",
+            "--release",
+            "-p",
+            "downloader",
+            "--bin",
+            "vcmp_downloader",
+        ]
+        if target:
+            cmd += ["--target", target]
+    run(cmd)
+    release_dir = (Path(target) / "release") if target else Path("release")
+    filename = "vcmp_downloader.exe" if (target or WINDOWS) else "vcmp_downloader"
+    cp_build(release_dir / filename, "vcmp_downloader.exe")
+
+
 def cp_build(src: Path, rename: str | None = None):
     src = Path("target") / src
     dst = Path("build") / (src.name if rename is None else rename)
@@ -104,7 +140,9 @@ if __name__ == "__main__":
             raise SystemExit("cli.py build 需要在 Windows（或 GitHub Actions）上交叉链接 MSVC 目标")
         # `--release` 保留只为兼容旧用法；build 模式始终产出 Windows 7 兼容的 release 产物。
         build_vcmp_core(VCMP_TARGET, win7=True)
+        build_vcmp_downloader(LAUNCHER_TARGET, win7=True)
         build_tauri_win7()
     else:
         build_vcmp_core(DEV_VCMP_TARGET, win7=False)
+        build_vcmp_downloader(None, win7=False)
         dev_tauri()

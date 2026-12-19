@@ -3,6 +3,29 @@
 > 记录本仓库的实际改动，**精确到时间（时区 UTC，括号内为 UTC+8）**。
 > 格式：`## [YYYY-MM-DD HH:MM UTC (HH:MM UTC+8)] 标题`，下面按「新增 / 修改 / 验证 / 备注」列出具体内容。
 
+## [2026-12-19 13:15 UTC (2026-12-19 21:15 UTC+8)] 接入 vcmp_downloader：加入服务器前预下载 store 资源
+
+### 新增
+- 引入 `crates/vcmp_downloader`（上游 tianxiu2b2t/vcmp_downloader commit `d0ebc5a`，包名 `downloader`，二进制名 `vcmp_downloader`）；构建后在 `build/vcmp_downloader.exe`，由 `launcher_core/build.rs` / `launch::unpack` 内嵌到 `<ROOT>/libs/vcmp_downloader.exe`。
+- 加入服务器对话框新增“服务器资源”区：下载/取消、百分比、文件数、当前文件、完成/取消/错误状态；下载到 `<ROOT>/game_data/store`（启动游戏时由 link.rs 复用）；资源下载期间禁用“启动”。
+- 新增 Tauri 命令 `download_store(server, version, password, echoId)`，复用 `cancel_download` 取消；解析下载器 stdout 的 JSON `progress` 事件并转发到同 echo_id 事件；解析 `download_done.failed`，非 0 视为失败。
+- `launcher_core::store_download`：版本→target 映射（0.4.7.1/0.4.7.0/04rel004/04rel006），目标目录与唯一假客户端名（`vcmpbot<8位hex>`，避免同名 ghost 会话）。
+- `cli.py`、CI/release/nightly 构建并 stage `vcmp_downloader.exe`；发布资产新增 `vcmp_downloader-$version.exe`；Win7 import 检查也覆盖 downloader。
+
+### 修改
+- `launcher_core/build.rs` 同时注入 `VCMP_CORE_BYTES` 与 `VCMP_DOWNLOADER_BYTES`；Windows release 缺少任一构建产物会直接报错。
+- Linux 上 `cargo check -p downloader --locked`；Windows job 构建/检查 downloader。
+
+### 验证
+- `cargo test -p launcher_core --locked`：18 passed / 1 ignored（新增 3 个 store_download 测试）；`cargo check -p downloader --locked` 与 win7 target check 通过；`pnpm build` 通过。
+- 实测 vendored downloader：`--list-files` 读取 183.234.156.54:8189 的 111 个 store 文件；`--only script/main.nut --progress-json` 成功下载并输出 overall/file progress JSON（验证解析格式）。
+- 本轮未轮询 CI；完整签名/发布流程未触发。
+
+### 备注
+- 资源下载入口在“加入服务器”对话框里；不支持 04rel003/04rel005（下载器协议不支持），会禁用按钮并提示。
+- 版本号仍为 0.2.1，未打新 tag；需要发版时再决定版本号。
+- 上游同步：覆盖 `crates/vcmp_downloader/src`，保留本仓库 Cargo.toml 的 `[[bin]] name = "vcmp_downloader"` 与 SOURCE.md。
+
 ## [2026-12-18 20:10 UTC (2026-12-19 04:10 UTC+8)] v0.2.1：点击服务器行刷新该服务器信息
 
 ### 修改

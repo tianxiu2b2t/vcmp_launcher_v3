@@ -57,6 +57,9 @@ jobs:
       - name: Check vcmp_core (host)
         run: cargo check -p vcmp_core --locked
 
+      - name: Check vcmp_downloader (host)
+        run: cargo check -p downloader --locked
+
   windows:
     name: Windows build (i686 injector + Tauri)
     runs-on: windows-latest
@@ -100,6 +103,15 @@ jobs:
           New-Item -ItemType Directory -Force build | Out-Null
           Copy-Item target/i686-win7-windows-msvc/release/vcmp_core.exe build/vcmp_core.exe
 
+      - name: Build vcmp_downloader (x64, Windows 7)
+        run: cargo build -p downloader --release --bin vcmp_downloader --target x86_64-win7-windows-msvc -Z build-std=std --locked
+
+      - name: Stage vcmp_downloader for embedding
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build | Out-Null
+          Copy-Item target/x86_64-win7-windows-msvc/release/vcmp_downloader.exe build/vcmp_downloader.exe
+
       - name: Test launcher_core
         run: cargo test -p launcher_core --locked
 
@@ -137,7 +149,7 @@ jobs:
 
       - name: Verify Windows 7 imports
         shell: pwsh
-        run: ./scripts/verify-win7-imports.ps1 target/x86_64-win7-windows-msvc/release/vcmp_launcher.exe build/vcmp_core.exe
+        run: ./scripts/verify-win7-imports.ps1 target/x86_64-win7-windows-msvc/release/vcmp_launcher.exe build/vcmp_core.exe build/vcmp_downloader.exe
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
@@ -146,4 +158,5 @@ jobs:
           path: |
             target/x86_64-win7-windows-msvc/release/vcmp_launcher.exe
             build/vcmp_core.exe
+            build/vcmp_downloader.exe
           if-no-files-found: error

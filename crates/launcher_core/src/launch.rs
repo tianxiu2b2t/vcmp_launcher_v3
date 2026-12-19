@@ -2,13 +2,29 @@ use std::{io::{BufRead, BufReader, Read}, path};
 
 use tracing::event;
 
-use crate::{config::get_config, constant::{GAME_DATA, VCMP_CORE, VCMP_CORE_PATH, VERSIONS}, link::create_symlink, models::Server, utils::is_empty};
+use crate::{config::get_config, constant::{GAME_DATA, VCMP_CORE, VCMP_CORE_PATH, VCMP_DOWNLOADER, VCMP_DOWNLOADER_PATH, VERSIONS}, link::create_symlink, models::Server, utils::is_empty};
+
+fn unpack_binary(label: &str, path: &std::path::Path, bytes: &[u8]) {
+    match std::fs::write(path, bytes) {
+        Ok(_) => {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                if let Ok(metadata) = std::fs::metadata(path) {
+                    let mut permissions = metadata.permissions();
+                    permissions.set_mode(0o755);
+                    let _ = std::fs::set_permissions(path, permissions);
+                }
+            }
+            event!(tracing::Level::INFO, "Unpacked {}", label)
+        }
+        Err(e) => event!(tracing::Level::ERROR, "Failed to unpack {}: {}", label, e),
+    }
+}
 
 pub fn unpack() {
-    match std::fs::write(VCMP_CORE_PATH.to_path_buf(), VCMP_CORE) {
-        Ok(_) => event!(tracing::Level::INFO, "Unpacked vcmp-core"),
-        Err(e) => event!(tracing::Level::ERROR, "Failed to unpack vcmp-core: {}", e),
-    };
+    unpack_binary("vcmp-core", VCMP_CORE_PATH.as_path(), VCMP_CORE);
+    unpack_binary("vcmp-downloader", VCMP_DOWNLOADER_PATH.as_path(), VCMP_DOWNLOADER);
 }
 
 pub fn init() {

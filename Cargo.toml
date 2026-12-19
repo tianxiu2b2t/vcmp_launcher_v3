@@ -3,6 +3,7 @@ members = [
     "crates/src-tauri",
     "crates/launcher_core",
     "crates/vcmp_core",
+    "crates/vcmp_downloader",
 ]
 resolver = "3"
 

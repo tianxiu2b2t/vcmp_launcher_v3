@@ -1,0 +1,15 @@
+[package]
+name = "downloader"
+version = "0.1.0"
+edition = "2024"
+description = "VC:MP store resource downloader (vendored from tianxiu2b2t/vcmp_downloader)"
+
+[[bin]]
+name = "vcmp_downloader"
+path = "src/main.rs"
+
+[dependencies]
+flate2 = { version = "=1.1.10", default-features = false, features = ["rust_backend"] }
+sha1 = "0.10"
+encoding_rs = "0.8"
+libc = "0.2"

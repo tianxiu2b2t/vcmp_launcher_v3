@@ -51,6 +51,47 @@
                 <input v-model="password" type="password" autocomplete="off" />
             </label>
 
+            <section class="resource-box">
+                <div class="resource-head">
+                    <span class="resource-title">{{ $t('join.storeTitle') }}</span>
+                    <span class="spacer"></span>
+                    <button
+                        class="resource-download"
+                        :disabled="!resourceSupported || storeDownloading"
+                        @click="startStoreDownload"
+                    >
+                        {{
+                            storeDownloading
+                                ? $t('join.storeDownloading')
+                                : $t('join.downloadStore')
+                        }}
+                    </button>
+                    <button
+                        v-if="storeDownloading"
+                        class="ghost small"
+                        :disabled="storeCancelling"
+                        @click="cancelStoreDownload"
+                    >
+                        {{ $t('join.cancel') }}
+                    </button>
+                </div>
+                <p class="hint">{{ $t('join.storeHint') }}</p>
+                <p v-if="!resourceSupported" class="muted">
+                    {{ $t('join.storeUnsupported', { version: targetVersion || '?' }) }}
+                </p>
+                <div
+                    v-if="storeDownloading || storePercent > 0 || storeDone"
+                    class="progress"
+                >
+                    <span>{{ storeStatus || $t('join.storePreparing') }}</span>
+                    <span class="mono">{{ Math.round(storePercent) }}%</span>
+                </div>
+                <p v-if="storeDownloading && storeFile" class="resource-file mono">
+                    {{ storeFile }}
+                </p>
+                <p v-if="storeError" class="error">{{ storeError }}</p>
+            </section>
+
             <p v-if="error" class="error">{{ error }}</p>
             <p v-if="message" class="ok">{{ message }}</p>
 
@@ -61,7 +102,7 @@
                 <button
                     v-if="!launched"
                     class="primary"
-                    :disabled="launching || !supported || !installed || !profile"
+                    :disabled="launching || !supported || !installed || !profile || storeDownloading"
                     @click="launchGame"
                 >
                     {{ $t('join.launch') }}
@@ -75,11 +116,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { listen } from '../events';
 import {
     cancelDownload,
+    downloadStoreResources,
     downloadVersion,
     errorMessage,
     getRandomObjectId,
@@ -122,6 +164,27 @@ const statusText = ref('');
 const error = ref('');
 const message = ref('');
 
+const storeDownloading = ref(false);
+const storeCancelling = ref(false);
+const storePercent = ref(0);
+const storeStatus = ref('');
+const storeFile = ref('');
+const storeDone = ref(false);
+const storeError = ref('');
+const storeEcho = ref('');
+
+interface StoreProgressPayload {
+    scope?: string;
+    percent?: number;
+    progress?: number;
+    files_done?: number;
+    files_total?: number;
+    bytes_done?: number;
+    bytes_total?: number | null;
+    file?: string;
+    status?: string;
+}
+
 const targetVersion = computed(() => props.server.version.trim());
 const info = computed(() =>
     versions.value.find(
@@ -131,8 +194,28 @@ const info = computed(() =>
 const supported = computed(() => Boolean(info.value));
 const installed = computed(() => info.value?.installed ?? false);
 
+// 与 launcher_core::store_download::target_for_version 保持一致。
+const RESOURCE_TARGETS: Record<string, string> = {
+    '0.4.7.1': '0471',
+    '0.4.7.0': '0470',
+    '04rel004': 'rel004',
+    '04rel006': 'rel006',
+};
+const resourceSupported = computed(() =>
+    Object.prototype.hasOwnProperty.call(
+        RESOURCE_TARGETS,
+        targetVersion.value.toLowerCase(),
+    ),
+);
+
 onMounted(() => {
     if (!versions.value.length) refreshVersions();
+});
+
+onBeforeUnmount(() => {
+    if (storeEcho.value) {
+        void cancelDownload(storeEcho.value);
+    }
 });
 
 function statusLabel(status: string) {
@@ -186,6 +269,67 @@ async function downloadClient() {
 async function cancelClientDownload() {
     if (!currentEcho.value) return;
     await cancelDownload(currentEcho.value);
+}
+
+async function startStoreDownload() {
+    if (!resourceSupported.value || storeDownloading.value) return;
+    storeDownloading.value = true;
+    storeDone.value = false;
+    storeError.value = '';
+    storeStatus.value = t('join.storePreparing');
+    storePercent.value = 0;
+    storeFile.value = '';
+
+    const echoId = await getRandomObjectId();
+    storeEcho.value = echoId;
+    const unlisten = await listen<StoreProgressPayload>(echoId, (event) => {
+        const payload = event.payload;
+        if (typeof payload.percent === 'number') {
+            storePercent.value = Math.max(0, Math.min(100, payload.percent));
+        } else if (typeof payload.progress === 'number') {
+            storePercent.value = Math.max(0, Math.min(100, payload.progress));
+        }
+        if (payload.scope === 'overall') {
+            storeStatus.value = t('join.storeFiles', {
+                done: payload.files_done ?? 0,
+                total: payload.files_total ?? 0,
+            });
+        } else if (payload.scope === 'file') {
+            storeFile.value = payload.file ?? '';
+        }
+    });
+    try {
+        const result = await downloadStoreResources(
+            props.server.server,
+            targetVersion.value,
+            password.value || undefined,
+            echoId,
+        );
+        if (result.cancelled) {
+            storeStatus.value = t('join.storeCancelled');
+        } else {
+            storeDone.value = true;
+            storePercent.value = 100;
+            storeStatus.value = t('join.storeDone');
+        }
+    } catch (reason) {
+        storeError.value = errorMessage(reason);
+        storeStatus.value = '';
+        storePercent.value = 0;
+        storeFile.value = '';
+        storeDone.value = false;
+    } finally {
+        unlisten();
+        storeEcho.value = '';
+        storeDownloading.value = false;
+        storeCancelling.value = false;
+    }
+}
+
+async function cancelStoreDownload() {
+    if (!storeEcho.value) return;
+    storeCancelling.value = true;
+    await cancelDownload(storeEcho.value);
 }
 
 async function launchGame() {
@@ -277,6 +421,53 @@ async function launchGame() {
     justify-content: space-between;
     font-size: 0.8rem;
     opacity: 0.8;
+}
+.resource-box {
+    border: 1px solid var(--alpha-main-color);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.resource-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.resource-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+.resource-head .spacer {
+    flex: 1 1 auto;
+}
+.resource-box .hint {
+    margin: 0;
+    opacity: 0.6;
+    font-size: 0.75rem;
+    line-height: 1.4;
+}
+.resource-file {
+    margin: 0;
+    font-size: 0.75rem;
+    opacity: 0.6;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.resource-download {
+    padding: 5px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--main-color);
+    background: transparent;
+    color: var(--main-color);
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+.resource-download:disabled {
+    opacity: 0.5;
+    cursor: default;
 }
 .field {
     display: flex;

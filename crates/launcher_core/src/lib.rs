@@ -4,6 +4,7 @@ pub mod client;
 pub mod config;
 pub mod server;
 pub mod internet;
+pub mod store_download;
 pub mod constant;
 pub mod utils;
 pub mod models;

@@ -303,6 +303,13 @@ pub static VCMP_CORE_PATH: LazyLock<PathBuf> = LazyLock::new(|| {
     }
     path.join("vcmp_core.exe")
 });
+pub static VCMP_DOWNLOADER_PATH: LazyLock<PathBuf> = LazyLock::new(|| {
+    let path = ROOT.join("libs");
+    if !path.exists() {
+        std::fs::create_dir_all(&path).unwrap();
+    }
+    path.join("vcmp_downloader.exe")
+});
 pub static LIBRARY_REDIRECTOR_PATH: LazyLock<PathBuf> = LazyLock::new(|| {
     let path = ROOT.join("libs");
     if !path.exists() {
@@ -337,6 +344,10 @@ pub static DATABASE_FILE: LazyLock<PathBuf> = LazyLock::new(|| {
 // 内嵌的注入器。绝对路径由 build.rs（VCMP_CORE_BYTES）注入：
 // 有 build/vcmp_core.exe 时指向它，否则指向 OUT_DIR 里的空占位文件。
 pub static VCMP_CORE: &[u8] = include_bytes!(env!("VCMP_CORE_BYTES"));
+
+// 内嵌的 store 资源下载器（vcmp_downloader）。同样由 build.rs 注入绝对路径，
+// 缺失时是 OUT_DIR 里的空占位文件，方便 Linux 上只做 cargo check。
+pub static VCMP_DOWNLOADER: &[u8] = include_bytes!(env!("VCMP_DOWNLOADER_BYTES"));
 
 // serverlogs(dir)
 // store(dir)

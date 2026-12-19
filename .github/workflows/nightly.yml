@@ -88,6 +88,15 @@ jobs:
           New-Item -ItemType Directory -Force build | Out-Null
           Copy-Item target/i686-win7-windows-msvc/release/vcmp_core.exe build/vcmp_core.exe
 
+      - name: Build vcmp_downloader (x64, Windows 7)
+        run: cargo build -p downloader --release --bin vcmp_downloader --target x86_64-win7-windows-msvc -Z build-std=std --locked
+
+      - name: Stage vcmp_downloader for embedding
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build | Out-Null
+          Copy-Item target/x86_64-win7-windows-msvc/release/vcmp_downloader.exe build/vcmp_downloader.exe
+
       - name: Test launcher_core
         run: cargo test -p launcher_core --locked
 
@@ -125,7 +134,7 @@ jobs:
 
       - name: Verify Windows 7 imports
         shell: pwsh
-        run: ./scripts/verify-win7-imports.ps1 target/x86_64-win7-windows-msvc/release/vcmp_launcher.exe build/vcmp_core.exe
+        run: ./scripts/verify-win7-imports.ps1 target/x86_64-win7-windows-msvc/release/vcmp_launcher.exe build/vcmp_core.exe build/vcmp_downloader.exe
 
       - name: Prepare versioned artifacts and move nightly tag
         shell: pwsh
@@ -133,6 +142,7 @@ jobs:
           $version = $env:VERSION
           Copy-Item target/x86_64-win7-windows-msvc/release/vcmp_launcher.exe "vcmp_launcher-$version.exe"
           Copy-Item build/vcmp_core.exe "vcmp_core-$version.exe"
+          Copy-Item build/vcmp_downloader.exe "vcmp_downloader-$version.exe"
           git tag -f nightly $env:GITHUB_SHA
           git push -f origin nightly
 
@@ -145,6 +155,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Write-Output "no legacy launcher asset" }
           gh release delete-asset nightly vcmp_core.exe --yes
           if ($LASTEXITCODE -ne 0) { Write-Output "no legacy core asset" }
+          gh release delete-asset nightly vcmp_downloader.exe --yes
+          if ($LASTEXITCODE -ne 0) { Write-Output "no legacy downloader asset" }
 
       - name: Publish nightly release
         uses: softprops/action-gh-release@v2
@@ -157,4 +169,5 @@ jobs:
           files: |
             vcmp_launcher-${{ env.VERSION }}.exe
             vcmp_core-${{ env.VERSION }}.exe
+            vcmp_downloader-${{ env.VERSION }}.exe
             CHANGELOG.md

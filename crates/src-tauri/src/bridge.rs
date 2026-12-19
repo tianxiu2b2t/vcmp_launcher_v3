@@ -2,12 +2,13 @@
 
 use std::{
     collections::HashMap,
+    process::Stdio,
     sync::{Arc, Mutex, OnceLock},
 };
 
 use launcher_core::models::{Server, ServerInfo};
 use tokio::sync::Notify;
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter};
 
 use crate::{state::TauriProgressbar, utils::object_id};
 
@@ -112,6 +113,183 @@ pub async fn download_version(
         map.remove(echo_id);
     }
     Ok(result?)
+}
+
+#[derive(serde::Serialize)]
+pub struct StoreDownloadResult {
+    pub cancelled: bool,
+    pub exit_code: Option<i32>,
+}
+
+/// 在启动游戏前调用内嵌的 vcmp_downloader，把服务器的 store 资源下载到
+/// `<ROOT>/game_data/store`。进度通过 `echo_id` 同名事件转发（JSON progress 行）。
+#[tauri::command]
+pub async fn download_store(
+    app: AppHandle,
+    server: Server,
+    version: String,
+    password: Option<String>,
+    echo_id: String,
+) -> Result<StoreDownloadResult, String> {
+    let target = launcher_core::store_download::target_for_version(&version)
+        .ok_or_else(|| format!("客户端版本 {version} 暂不支持资源下载"))?;
+    let downloader = launcher_core::constant::VCMP_DOWNLOADER_PATH.to_path_buf();
+    let metadata = std::fs::metadata(&downloader)
+        .map_err(|error| format!("找不到资源下载器 {}: {error}", downloader.display()))?;
+    if metadata.len() == 0 {
+        return Err("资源下载器尚未构建（vcmp_downloader.exe 为空）".to_string());
+    }
+    let store_dir = launcher_core::store_download::store_dir();
+    std::fs::create_dir_all(&store_dir)
+        .map_err(|error| format!("无法创建 store 目录 {}: {error}", store_dir.display()))?;
+
+    let mut command = tokio::process::Command::new(&downloader);
+    command
+        .arg("download")
+        .arg("--host")
+        .arg(&server.ip)
+        .arg("--port")
+        .arg(server.port.to_string())
+        .arg("--target")
+        .arg(target)
+        .arg("--out")
+        .arg(&store_dir)
+        .arg("--name")
+        .arg(launcher_core::store_download::bot_name())
+        .arg("--progress-json")
+        .arg("--progress-interval")
+        .arg("0.25")
+        .arg("--timeout")
+        .arg("1800")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    if let Some(password) = password
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        command.arg("--password").arg(password);
+    }
+    #[cfg(target_os = "windows")]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+
+    let mut child = command
+        .spawn()
+        .map_err(|error| format!("启动资源下载器失败: {error}"))?;
+    let notify = Arc::new(Notify::new());
+    if let Ok(mut map) = download_cancels().lock() {
+        map.insert(echo_id.clone(), notify.clone());
+    }
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| "资源下载器 stdout 未捕获".to_string())?;
+    let stderr = child
+        .stderr
+        .take()
+        .ok_or_else(|| "资源下载器 stderr 未捕获".to_string())?;
+
+    let app_for_stdout = app.clone();
+    let echo_for_stdout = echo_id.clone();
+    let stdout_task = tokio::spawn(async move {
+        use tokio::io::AsyncBufReadExt;
+
+        let mut reader = tokio::io::BufReader::new(stdout).lines();
+        let mut tail = Vec::new();
+        let mut failed_files = None;
+        while let Ok(Some(line)) = reader.next_line().await {
+            if let Ok(value) = serde_json::from_str::<serde_json::Value>(&line) {
+                match value.get("type").and_then(|field| field.as_str()) {
+                    Some("progress") => {
+                        let _ = app_for_stdout.emit(&echo_for_stdout, value);
+                        continue;
+                    }
+                    Some("download_done") => {
+                        failed_files = value.get("failed").and_then(|field| field.as_u64());
+                        continue;
+                    }
+                    _ => {}
+                }
+            }
+            tail.push(line);
+            if tail.len() > 40 {
+                tail.remove(0);
+            }
+        }
+        (tail, failed_files)
+    });
+    let stderr_task = tokio::spawn(async move {
+        use tokio::io::AsyncBufReadExt;
+
+        let mut reader = tokio::io::BufReader::new(stderr).lines();
+        let mut tail = Vec::new();
+        while let Ok(Some(line)) = reader.next_line().await {
+            tail.push(line);
+            if tail.len() > 40 {
+                tail.remove(0);
+            }
+        }
+        tail
+    });
+
+    let wait_result = tokio::select! {
+        result = child.wait() => Some(result),
+        _ = notify.notified() => {
+            let _ = child.kill().await;
+            None
+        }
+    };
+
+    if let Ok(mut map) = download_cancels().lock() {
+        if map
+            .get(&echo_id)
+            .is_some_and(|existing| Arc::ptr_eq(existing, &notify))
+        {
+            map.remove(&echo_id);
+        }
+    }
+
+    let (stdout_tail, failed_files) = stdout_task.await.unwrap_or_default();
+    let stderr_tail = stderr_task.await.unwrap_or_default();
+
+    match wait_result {
+        None => Ok(StoreDownloadResult {
+            cancelled: true,
+            exit_code: None,
+        }),
+        Some(Ok(status)) => {
+            if status.success() && failed_files.unwrap_or(0) == 0 {
+                Ok(StoreDownloadResult {
+                    cancelled: false,
+                    exit_code: status.code(),
+                })
+            } else {
+                let mut detail = stderr_tail.join("\n");
+                if detail.is_empty() {
+                    detail = stdout_tail.join("\n");
+                }
+                if detail.is_empty() {
+                    detail = "下载器没有输出错误信息".to_string();
+                }
+                if status.success() {
+                    Err(format!(
+                        "资源下载不完整（{} 个文件失败）：{detail}",
+                        failed_files.unwrap_or(0)
+                    ))
+                } else {
+                    Err(format!(
+                        "资源下载失败（退出码 {:?}）：{detail}",
+                        status.code()
+                    ))
+                }
+            }
+        }
+        Some(Err(error)) => Err(format!("等待资源下载器失败: {error}")),
+    }
 }
 
 #[tauri::command]
